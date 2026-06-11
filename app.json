@@ -1,7 +1,25 @@
 {
   "expo": {
-    "name": "HealthWrapped",
-    "slug": "HealthWrapped",
-    "version": "1.0.0"
+    "name": "Tempo",
+    "slug": "tempo",
+    "icon": "./assets/icon.png",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0A0A0F",
+    "ios": {
+      "bundleIdentifier": "com.healthwrapped.app",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSHealthShareUsageDescription": "Health Wrapped reads your Apple Health data to create your personalized year-in-review summary. All processing happens on-device.",
+        "NSHealthUpdateUsageDescription": "Health Wrapped does not write any data to Apple Health."
+      }
+    },
+    "plugins": [],
+    "extra": {
+      "eas": {
+        "projectId": "fd865f64-1187-4df1-b012-aa6481446fb1"
+      }
+    }
   }
 }
