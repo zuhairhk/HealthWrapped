@@ -123,6 +123,12 @@ export async function requestHealthPermissions(): Promise<HealthPermissionStatus
 function startOf(year: number) { return new Date(year, 0, 1); }
 function endOf(year: number)   { return new Date(year, 11, 31, 23, 59, 59); }
 
+// The library only reads date limits from filter.date
+function dateFilter(from: Date, to: Date) {
+  return { date: { startDate: from, endDate: to } };
+}
+function yearFilter(year: number) { return dateFilter(startOf(year), endOf(year)); }
+
 // Daily cumulative sum (steps, distance, calories, exercise)
 async function fetchDailySum(
   HKit: any,
@@ -136,7 +142,7 @@ async function fetchDailySum(
       ['cumulativeSum'],
       startOf(year),          // anchorDate
       { day: 1 },             // intervalComponents — 1 day buckets
-      { from: startOf(year), to: endOf(year), unit }
+      { filter: yearFilter(year), unit }
     );
     return (results ?? [])
       .filter((r: any) => r.sumQuantity?.quantity != null)
@@ -163,7 +169,7 @@ async function fetchDailyAvg(
       ['discreteAverage'],
       startOf(year),
       { day: 1 },
-      { from: startOf(year), to: endOf(year), unit }
+      { filter: yearFilter(year), unit }
     );
     return (results ?? [])
       .filter((r: any) => r.averageQuantity?.quantity != null)
@@ -186,7 +192,7 @@ async function fetchLatest(
 ): Promise<number | undefined> {
   try {
     const samples = await HKit.queryQuantitySamples(identifier, {
-      from: startOf(year), to: endOf(year), unit, limit: 1, ascending: false,
+      filter: yearFilter(year), unit, limit: 1, ascending: false,
     });
     return samples?.[0]?.quantity;
   } catch {
@@ -205,7 +211,7 @@ async function fetchMax(
     const result = await HKit.queryStatisticsForQuantity(
       identifier,
       ['discreteMax'],
-      { from: startOf(year), to: endOf(year), unit }
+      { filter: yearFilter(year), unit }
     );
     return result?.maximumQuantity?.quantity;
   } catch {
@@ -227,7 +233,7 @@ async function fetchSleep(HKit: any, year: number): Promise<RawSleepSample[]> {
   try {
     // Start the evening before so the night into Jan 1 is included
     const samples = await HKit.queryCategorySamples(IDS.sleep, {
-      from: new Date(year - 1, 11, 31, 12), to: endOf(year), limit: -1,
+      filter: dateFilter(new Date(year - 1, 11, 31, 12), endOf(year)), limit: -1,
     });
     return (samples ?? []).map(toSleepSample);
   } catch (e) {
@@ -265,7 +271,7 @@ async function toWorkoutSample(w: any): Promise<WorkoutSample> {
 async function fetchWorkouts(HKit: any, year: number): Promise<WorkoutSample[]> {
   try {
     const samples = await HKit.queryWorkoutSamples({
-      from: startOf(year), to: endOf(year), limit: 1000,
+      filter: yearFilter(year), limit: 1000,
     });
     return await Promise.all((samples ?? []).map(toWorkoutSample));
   } catch (e) {
@@ -275,6 +281,29 @@ async function fetchWorkouts(HKit: any, year: number): Promise<WorkoutSample[]> 
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
+
+// iOS never says whether read access was denied: a denied app just gets no
+// samples. So "no samples of anything, ever" is the only signal available.
+// If the check itself fails, assume data exists rather than block the app.
+export async function hasAnyHealthData(): Promise<boolean> {
+  if (IS_MOCK_MODE) return true;
+  const hk = getHK();
+  if (!hk) return true;
+  const HKit = hk.default ?? hk;
+  try {
+    const results = await Promise.all([
+      HKit.queryQuantitySamples(IDS.steps, { unit: 'count', limit: 1 }),
+      HKit.queryQuantitySamples(IDS.calories, { unit: 'kcal', limit: 1 }),
+      HKit.queryQuantitySamples(IDS.heartRate, { unit: 'count/min', limit: 1 }),
+      HKit.queryCategorySamples(IDS.sleep, { limit: 1 }),
+      HKit.queryWorkoutSamples({ limit: 1 }),
+    ]);
+    return results.some(r => (r?.length ?? 0) > 0);
+  } catch (e) {
+    console.warn('[HK] data check error:', e);
+    return true;
+  }
+}
 
 export async function fetchYearlySummary(year: number): Promise<YearlySummary> {
   if (IS_MOCK_MODE) {
@@ -403,7 +432,7 @@ async function fetchDailySumRange(
       ['cumulativeSum'],
       startDate,
       { day: 1 },
-      { from: startDate, to: endDate, unit }
+      { filter: dateFilter(startDate, endDate), unit }
     );
     return (results ?? [])
       .filter((r: any) => r.sumQuantity?.quantity != null)
@@ -430,7 +459,7 @@ async function fetchDailyAvgRange(
       ['discreteAverage'],
       startDate,
       { day: 1 },
-      { from: startDate, to: endDate, unit }
+      { filter: dateFilter(startDate, endDate), unit }
     );
     return (results ?? [])
       .filter((r: any) => r.averageQuantity?.quantity != null)
@@ -451,7 +480,7 @@ async function fetchSleepRange(
 ): Promise<RawSleepSample[]> {
   try {
     const samples = await HKit.queryCategorySamples(IDS.sleep, {
-      from: startDate, to: endDate, limit: -1,
+      filter: dateFilter(startDate, endDate), limit: -1,
     });
     return (samples ?? []).map(toSleepSample);
   } catch (e) {
@@ -467,7 +496,7 @@ async function fetchWorkoutsRange(
 ): Promise<WorkoutSample[]> {
   try {
     const samples = await HKit.queryWorkoutSamples({
-      from: startDate, to: endDate, limit: 1000,
+      filter: dateFilter(startDate, endDate), limit: 1000,
     });
     return await Promise.all((samples ?? []).map(toWorkoutSample));
   } catch (e) {

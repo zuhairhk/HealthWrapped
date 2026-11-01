@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Modal, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -7,6 +7,8 @@ import { TrendsScreen } from '../screens/TrendsScreen';
 import { WorkoutsScreen } from '../screens/WorkoutsScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { WrappedScreen } from '../screens/WrappedScreen';
+import { NoHealthDataScreen } from '../screens/NoHealthDataScreen';
+import { useHealthDataCheck } from '../hooks/useHealthDataCheck';
 import { getSettings, saveSettings } from '../utils/storage';
 import { colors } from '../utils/theme';
 import { Icon } from '../components/Icon';
@@ -51,6 +53,27 @@ function TabBar({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
 function MainApp({ onResetOnboarding }: { onResetOnboarding: () => void }) {
   const [tab, setTab] = useState<Tab>('home');
   const [showWrapped, setShowWrapped] = useState(false);
+  const { status, rechecking, check, continueAnyway } = useHealthDataCheck();
+
+  if (status === 'checking') {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={colors.accent} size="large" />
+      </View>
+    );
+  }
+
+  if (status === 'none') {
+    return (
+      <SafeAreaView style={styles.container}>
+        <NoHealthDataScreen
+          checking={rechecking}
+          onCheckAgain={check}
+          onContinue={continueAnyway}
+        />
+      </SafeAreaView>
+    );
+  }
 
   const renderScreen = () => {
     switch (tab) {
@@ -101,6 +124,7 @@ export function AppNavigator() {
 
 const styles = StyleSheet.create({
   container:  { flex: 1, backgroundColor: colors.bg },
+  center:     { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   topSafe:    { backgroundColor: colors.bg },
   screen:     { flex: 1 },
   tabBar: {

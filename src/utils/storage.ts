@@ -4,7 +4,7 @@ import { isYearlySummaryFresh } from './summaryCalculations';
 
 const KEYS = {
   settings: 'app_settings',
-  summary: (year: number) => `yearly_summary_v2_${year}`,
+  summary: (year: number) => `yearly_summary_v3_${year}`,
 };
 
 export const DEFAULT_STEP_GOALS = {
