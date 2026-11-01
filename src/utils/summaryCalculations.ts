@@ -1,4 +1,7 @@
 import { DailySummary, MonthlySummary, PersonalRecords, Streaks, WorkoutSample, WorkoutTypeBreakdown, YearlySummary } from '../types/health';
+import { localDateKey, parseLocalDate } from './localDate';
+import { buildSleepNights, RawSleepSample } from './sleep';
+import { dedupeWorkouts } from './workouts';
 
 interface RawData {
   steps: { date: string; value: number }[];
@@ -6,7 +9,7 @@ interface RawData {
   calories: { date: string; value: number }[];
   heartRate: { date: string; value: number }[];
   restingHR: { date: string; value: number }[];
-  sleep: { date: string; value: number; start: string; end: string }[];
+  sleep: RawSleepSample[];
   workouts: WorkoutSample[];
   vo2Max?: number;
   exercise?: { date: string; value: number }[];
@@ -34,32 +37,29 @@ function avgByDate<T extends { date: string; value: number }>(items: T[]): Map<s
   return result;
 }
 
-function sleepHoursByDate(sleep: RawData['sleep']): Map<string, number> {
-  const map = new Map<string, number>();
-  sleep
-    .filter(s => s.value === 1 || s.value === 3 || s.value === 4 || s.value === 5) // asleep states
-    .forEach(s => {
-      const hours = (new Date(s.end).getTime() - new Date(s.start).getTime()) / 3600000;
-      const date = s.date;
-      map.set(date, (map.get(date) ?? 0) + hours);
-    });
-  return map;
+const SUMMARY_TTL_MS = 15 * 60 * 1000;
+
+// A summary only stops changing once it was saved after that year ended
+export function isYearlySummaryFresh(year: number, cachedAt: number, now: number): boolean {
+  const isFinal = cachedAt >= new Date(year + 1, 0, 2).getTime();
+  return isFinal || now - cachedAt < SUMMARY_TTL_MS;
 }
 
 export function buildYearlySummaryFromRaw(year: number, raw: RawData): YearlySummary {
+  const workouts = dedupeWorkouts(raw.workouts);
   const stepsMap = groupByDate(raw.steps);
   const distanceMap = groupByDate(raw.distance);
   const caloriesMap = groupByDate(raw.calories);
   const exerciseMap = raw.exercise ? groupByDate(raw.exercise) : new Map<string, number>();
   const hrMap = avgByDate(raw.heartRate);
   const rhrMap = avgByDate(raw.restingHR);
-  const sleepMap = sleepHoursByDate(raw.sleep);
+  const sleepNights = buildSleepNights(raw.sleep);
 
   // Build all dates in year
   const allDates: string[] = [];
   const d = new Date(year, 0, 1);
   while (d.getFullYear() === year) {
-    allDates.push(d.toISOString().split('T')[0]);
+    allDates.push(localDateKey(d));
     d.setDate(d.getDate() + 1);
   }
 
@@ -72,7 +72,7 @@ export function buildYearlySummaryFromRaw(year: number, raw: RawData): YearlySum
     flightsClimbed: 0,
     avgHeartRate: hrMap.get(date),
     restingHeartRate: rhrMap.get(date),
-    sleepHours: sleepMap.get(date),
+    sleepHours: sleepNights.get(date)?.hours,
   }));
 
   const daysWithData = dailyData.filter(d => d.steps > 0);
@@ -85,16 +85,17 @@ export function buildYearlySummaryFromRaw(year: number, raw: RawData): YearlySum
 
   // Monthly summaries
   const monthlyData: MonthlySummary[] = Array.from({ length: 12 }, (_, i) => {
-    const monthDays = dailyData.filter(d => new Date(d.date).getMonth() === i);
-    const monthWorkouts = raw.workouts.filter(w => new Date(w.startDate).getMonth() === i);
+    const monthDays = dailyData.filter(d => parseLocalDate(d.date).getMonth() === i);
+    const monthWorkouts = workouts.filter(w => new Date(w.startDate).getMonth() === i);
     const monthSteps = monthDays.reduce((s, d) => s + d.steps, 0);
+    const monthDaysWithSteps = monthDays.filter(d => d.steps > 0);
     const sleepDays = monthDays.filter(d => d.sleepHours);
     const hrDays = monthDays.filter(d => d.restingHeartRate);
     return {
       month: i + 1,
       year,
       totalSteps: monthSteps,
-      avgDailySteps: Math.round(monthSteps / (monthDays.length || 1)),
+      avgDailySteps: Math.round(monthSteps / (monthDaysWithSteps.length || 1)),
       totalDistance: parseFloat(monthDays.reduce((s, d) => s + d.distance, 0).toFixed(1)),
       totalCalories: monthDays.reduce((s, d) => s + d.activeCalories, 0),
       totalExerciseMinutes: monthDays.reduce((s, d) => s + d.exerciseMinutes, 0),
@@ -112,7 +113,7 @@ export function buildYearlySummaryFromRaw(year: number, raw: RawData): YearlySum
 
   // Workout breakdown
   const typeMap: Record<string, { count: number; totalMinutes: number; totalCalories: number; activityType: number }> = {};
-  raw.workouts.forEach(w => {
+  workouts.forEach(w => {
     if (!typeMap[w.type]) typeMap[w.type] = { count: 0, totalMinutes: 0, totalCalories: 0, activityType: w.activityType };
     typeMap[w.type].count++;
     typeMap[w.type].totalMinutes += w.duration;
@@ -141,11 +142,11 @@ export function buildYearlySummaryFromRaw(year: number, raw: RawData): YearlySum
     : 0;
   const sleepConsistencyScore = Math.max(0, Math.min(100, Math.round(100 - variance * 15)));
 
-  const longestWorkout = raw.workouts.length > 0
-    ? raw.workouts.reduce((best, w) => w.duration > best.duration ? w : best, raw.workouts[0])
+  const longestWorkout = workouts.length > 0
+    ? workouts.reduce((best, w) => w.duration > best.duration ? w : best, workouts[0])
     : null;
-  const mostCaloriesWorkout = raw.workouts.length > 0
-    ? raw.workouts.reduce((best, w) => (w.calories ?? 0) > (best.calories ?? 0) ? w : best, raw.workouts[0])
+  const mostCaloriesWorkout = workouts.length > 0
+    ? workouts.reduce((best, w) => (w.calories ?? 0) > (best.calories ?? 0) ? w : best, workouts[0])
     : null;
 
   const allHR = dailyData.filter(d => d.restingHeartRate);
@@ -156,16 +157,16 @@ export function buildYearlySummaryFromRaw(year: number, raw: RawData): YearlySum
   const highCalDay = [...dailyData].sort((a, b) => b.activeCalories - a.activeCalories)[0];
 
   // Sleep extremes — only count nights with at least 1.5h so naps don't win "shortest"
-  const sleepNights = dailyData.filter(d => (d.sleepHours ?? 0) >= 1.5);
-  const longestSleepDay = sleepNights.length > 0
-    ? sleepNights.reduce((best, d) => (d.sleepHours ?? 0) > (best.sleepHours ?? 0) ? d : best, sleepNights[0])
+  const fullNights = dailyData.filter(d => (d.sleepHours ?? 0) >= 1.5);
+  const longestSleepDay = fullNights.length > 0
+    ? fullNights.reduce((best, d) => (d.sleepHours ?? 0) > (best.sleepHours ?? 0) ? d : best, fullNights[0])
     : null;
-  const shortestSleepDay = sleepNights.length > 0
-    ? sleepNights.reduce((worst, d) => (d.sleepHours ?? 0) < (worst.sleepHours ?? 0) ? d : worst, sleepNights[0])
+  const shortestSleepDay = fullNights.length > 0
+    ? fullNights.reduce((worst, d) => (d.sleepHours ?? 0) < (worst.sleepHours ?? 0) ? d : worst, fullNights[0])
     : null;
 
   // Fastest running pace — runs of at least 1 km so short fragments don't count
-  const runs = raw.workouts.filter(w => w.type === 'Running' && (w.distance ?? 0) >= 1 && w.duration > 0);
+  const runs = workouts.filter(w => w.type === 'Running' && (w.distance ?? 0) >= 1 && w.duration > 0);
   const fastestRun = runs.length > 0
     ? runs.reduce((best, w) =>
         (w.duration / (w.distance ?? 1)) < (best.duration / (best.distance ?? 1)) ? w : best, runs[0])
@@ -178,7 +179,7 @@ export function buildYearlySummaryFromRaw(year: number, raw: RawData): YearlySum
     totalDistance: parseFloat(totalDistance.toFixed(1)),
     totalActiveCalories: Math.round(totalCalories),
     totalExerciseMinutes: dailyData.reduce((s, d) => s + d.exerciseMinutes, 0),
-    totalWorkouts: raw.workouts.length,
+    totalWorkouts: workouts.length,
     totalFlightsClimbed: Math.round((raw.flights ?? []).reduce((sum, f) => sum + f.value, 0)),
     avgSleepHours: parseFloat(avgSleep.toFixed(1)),
     sleepConsistencyScore,

@@ -42,9 +42,9 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Tempo can save your Wrapped recap cards to your photo library when you choose to share them.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Tempo reads Apple Health data to create personal fitness insights and recaps.</string>
+	<string>Tempo reads your Apple Health data to create your personal recaps and insights. All processing happens on your device.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Health Wrapped does not write any data to Apple Health.</string>
+	<string>Tempo does not write any data to Apple Health.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIAppFonts</key>

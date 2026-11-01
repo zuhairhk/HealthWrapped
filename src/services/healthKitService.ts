@@ -10,6 +10,8 @@ import { Platform } from 'react-native';
 import { HealthPermissionStatus, WorkoutSample, YearlySummary } from '../types/health';
 import { generateMockWorkouts, generateMockYearlySummary } from '../data/mockData';
 import { buildYearlySummaryFromRaw } from '../utils/summaryCalculations';
+import { localDateKey } from '../utils/localDate';
+import { RawSleepSample } from '../utils/sleep';
 
 export interface DailyDataResult {
   steps: { date: string; value: number }[];
@@ -18,7 +20,7 @@ export interface DailyDataResult {
   exercise: { date: string; value: number }[];
   heartRate: { date: string; value: number }[];
   restingHR: { date: string; value: number }[];
-  sleep: { date: string; value: number; start: string; end: string }[];
+  sleep: RawSleepSample[];
   workouts: WorkoutSample[];
   vo2Max?: number;
   flights: { date: string; value: number }[];
@@ -139,7 +141,7 @@ async function fetchDailySum(
     return (results ?? [])
       .filter((r: any) => r.sumQuantity?.quantity != null)
       .map((r: any) => ({
-        date: new Date(r.startDate).toISOString().split('T')[0],
+        date: localDateKey(new Date(r.startDate)),
         value: r.sumQuantity.quantity,
       }));
   } catch (e) {
@@ -166,7 +168,7 @@ async function fetchDailyAvg(
     return (results ?? [])
       .filter((r: any) => r.averageQuantity?.quantity != null)
       .map((r: any) => ({
-        date: new Date(r.startDate).toISOString().split('T')[0],
+        date: localDateKey(new Date(r.startDate)),
         value: r.averageQuantity.quantity,
       }));
   } catch (e) {
@@ -211,25 +213,52 @@ async function fetchMax(
   }
 }
 
+function toSleepSample(s: any): RawSleepSample {
+  return {
+    value: s.value ?? 0,
+    start: s.startDate instanceof Date ? s.startDate.toISOString() : s.startDate,
+    end:   s.endDate   instanceof Date ? s.endDate.toISOString()   : s.endDate,
+    source: s.sourceRevision?.source?.bundleIdentifier,
+  };
+}
+
 // Sleep samples (category)
-async function fetchSleep(
-  HKit: any,
-  year: number
-): Promise<{ date: string; value: number; start: string; end: string }[]> {
+async function fetchSleep(HKit: any, year: number): Promise<RawSleepSample[]> {
   try {
+    // Start the evening before so the night into Jan 1 is included
     const samples = await HKit.queryCategorySamples(IDS.sleep, {
-      from: startOf(year), to: endOf(year), limit: -1,
+      from: new Date(year - 1, 11, 31, 12), to: endOf(year), limit: -1,
     });
-    return (samples ?? []).map((s: any) => ({
-      date: new Date(s.startDate).toISOString().split('T')[0],
-      value: s.value ?? 0,
-      start: s.startDate instanceof Date ? s.startDate.toISOString() : s.startDate,
-      end:   s.endDate   instanceof Date ? s.endDate.toISOString()   : s.endDate,
-    }));
+    return (samples ?? []).map(toSleepSample);
   } catch (e) {
     console.warn('[HK] sleep error:', e);
     return [];
   }
+}
+
+// Apple Watch workouts carry heart rate stats; other sources often don't
+async function workoutAverageHeartRate(w: any): Promise<number | undefined> {
+  try {
+    const stats = await w.getStatistic?.(IDS.heartRate, 'count/min');
+    return stats?.averageQuantity?.quantity;
+  } catch {
+    return undefined;
+  }
+}
+
+async function toWorkoutSample(w: any): Promise<WorkoutSample> {
+  return {
+    id:           w.uuid ?? String(Math.random()),
+    type:         workoutName(w.workoutActivityType),
+    activityType: 0,
+    duration:     durationMinutes(w.duration),
+    distance:     w.totalDistance?.quantity   ? parseFloat((w.totalDistance.quantity / 1000).toFixed(2)) : undefined,
+    calories:     w.totalEnergyBurned?.quantity ? Math.round(w.totalEnergyBurned.quantity) : undefined,
+    startDate:    w.startDate instanceof Date ? w.startDate.toISOString() : w.startDate,
+    endDate:      w.endDate   instanceof Date ? w.endDate.toISOString()   : w.endDate,
+    sourceName:   w.sourceRevision?.source?.name,
+    averageHeartRate: await workoutAverageHeartRate(w),
+  };
 }
 
 // Workouts
@@ -238,18 +267,7 @@ async function fetchWorkouts(HKit: any, year: number): Promise<WorkoutSample[]> 
     const samples = await HKit.queryWorkoutSamples({
       from: startOf(year), to: endOf(year), limit: 1000,
     });
-    return (samples ?? []).map((w: any): WorkoutSample => ({
-      id:           w.uuid ?? String(Math.random()),
-      type:         workoutName(w.workoutActivityType),
-      activityType: 0,
-      duration:     durationMinutes(w.duration),
-      distance:     w.totalDistance?.quantity   ? parseFloat((w.totalDistance.quantity / 1000).toFixed(2)) : undefined,
-      calories:     w.totalEnergyBurned?.quantity ? Math.round(w.totalEnergyBurned.quantity) : undefined,
-      startDate:    w.startDate instanceof Date ? w.startDate.toISOString() : w.startDate,
-      endDate:      w.endDate   instanceof Date ? w.endDate.toISOString()   : w.endDate,
-      sourceName:   w.sourceRevision?.source?.name,
-      averageHeartRate: w.averageHeartRate,
-    }));
+    return await Promise.all((samples ?? []).map(toWorkoutSample));
   } catch (e) {
     console.warn('[HK] workouts error:', e);
     return [];
@@ -313,7 +331,7 @@ function generateMockDailyData(startDate: Date, endDate: Date): DailyDataResult 
   const exercise: { date: string; value: number }[] = [];
   const heartRate: { date: string; value: number }[] = [];
   const restingHR: { date: string; value: number }[] = [];
-  const sleep: { date: string; value: number; start: string; end: string }[] = [];
+  const sleep: RawSleepSample[] = [];
   const workouts: WorkoutSample[] = [];
   const flights: { date: string; value: number }[] = [];
 
@@ -323,7 +341,7 @@ function generateMockDailyData(startDate: Date, endDate: Date): DailyDataResult 
   cur.setHours(0, 0, 0, 0);
   let wIdx = 0;
   while (cur <= endDate) {
-    const dateStr = cur.toISOString().split('T')[0];
+    const dateStr = localDateKey(cur);
     const isWeekend = cur.getDay() === 0 || cur.getDay() === 6;
     const s = isWeekend ? rnd(4000, 18000) : rnd(6000, 14000);
     steps.push({ date: dateStr, value: s });
@@ -340,7 +358,6 @@ function generateMockDailyData(startDate: Date, endDate: Date): DailyDataResult 
     const sleepEnd = new Date(cur.getTime() + 86400000);
     sleepEnd.setHours(6, rnd(0, 59), 0, 0);
     sleep.push({
-      date: dateStr,
       value: 1,
       start: sleepStart.toISOString(),
       end: sleepEnd.toISOString(),
@@ -391,7 +408,7 @@ async function fetchDailySumRange(
     return (results ?? [])
       .filter((r: any) => r.sumQuantity?.quantity != null)
       .map((r: any) => ({
-        date: new Date(r.startDate).toISOString().split('T')[0],
+        date: localDateKey(new Date(r.startDate)),
         value: r.sumQuantity.quantity,
       }));
   } catch (e) {
@@ -418,7 +435,7 @@ async function fetchDailyAvgRange(
     return (results ?? [])
       .filter((r: any) => r.averageQuantity?.quantity != null)
       .map((r: any) => ({
-        date: new Date(r.startDate).toISOString().split('T')[0],
+        date: localDateKey(new Date(r.startDate)),
         value: r.averageQuantity.quantity,
       }));
   } catch (e) {
@@ -431,17 +448,12 @@ async function fetchSleepRange(
   HKit: any,
   startDate: Date,
   endDate: Date
-): Promise<{ date: string; value: number; start: string; end: string }[]> {
+): Promise<RawSleepSample[]> {
   try {
     const samples = await HKit.queryCategorySamples(IDS.sleep, {
       from: startDate, to: endDate, limit: -1,
     });
-    return (samples ?? []).map((s: any) => ({
-      date: new Date(s.startDate).toISOString().split('T')[0],
-      value: s.value ?? 0,
-      start: s.startDate instanceof Date ? s.startDate.toISOString() : s.startDate,
-      end: s.endDate instanceof Date ? s.endDate.toISOString() : s.endDate,
-    }));
+    return (samples ?? []).map(toSleepSample);
   } catch (e) {
     console.warn('[HK] fetchSleepRange error:', e);
     return [];
@@ -457,18 +469,7 @@ async function fetchWorkoutsRange(
     const samples = await HKit.queryWorkoutSamples({
       from: startDate, to: endDate, limit: 1000,
     });
-    return (samples ?? []).map((w: any): WorkoutSample => ({
-      id: w.uuid ?? String(Math.random()),
-      type: workoutName(w.workoutActivityType),
-      activityType: 0,
-      duration: durationMinutes(w.duration),
-      distance: w.totalDistance?.quantity ? parseFloat((w.totalDistance.quantity / 1000).toFixed(2)) : undefined,
-      calories: w.totalEnergyBurned?.quantity ? Math.round(w.totalEnergyBurned.quantity) : undefined,
-      startDate: w.startDate instanceof Date ? w.startDate.toISOString() : w.startDate,
-      endDate: w.endDate instanceof Date ? w.endDate.toISOString() : w.endDate,
-      sourceName: w.sourceRevision?.source?.name,
-      averageHeartRate: w.averageHeartRate,
-    }));
+    return await Promise.all((samples ?? []).map(toWorkoutSample));
   } catch (e) {
     console.warn('[HK] fetchWorkoutsRange error:', e);
     return [];

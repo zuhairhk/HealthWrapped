@@ -4,6 +4,8 @@ import { PeriodSummary, RecapPeriod } from '../types/health';
 import { fetchDailyDataPoints } from '../services/healthKitService';
 import { getDateRangeForPeriod, getPreviousDateRange } from '../utils/dateRanges';
 import { buildDailyPoints, filterToRange, calculatePeriodSummary } from '../utils/periodSummary';
+import { localDateKey } from '../utils/localDate';
+import { dedupeWorkouts } from '../utils/workouts';
 
 interface State {
   periodSummary: PeriodSummary | null;
@@ -14,7 +16,7 @@ interface State {
 
 // v2: bump when PeriodSummary shape changes so stale caches are ignored
 function cacheKey(period: RecapPeriod, year: number, dateStr: string): string {
-  return `recap_v2_${period}_${year}_${dateStr}`;
+  return `recap_v3_${period}_${year}_${dateStr}`;
 }
 
 export function useRecapData(period: RecapPeriod, year: number) {
@@ -35,7 +37,7 @@ export function useRecapData(period: RecapPeriod, year: number) {
 
     try {
       const range = getDateRangeForPeriod(period, year);
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = localDateKey(new Date());
       const key = cacheKey(period, year, todayStr);
 
       // Try cache first (unless force-refreshing). 15-minute TTL since
@@ -90,15 +92,16 @@ export function useRecapData(period: RecapPeriod, year: number) {
       const prevStartStr = prevRange.start.toISOString();
       const prevEndStr = prevRange.end.toISOString();
 
-      const currentWorkouts = raw.workouts.filter(
+      const allWorkouts = dedupeWorkouts(raw.workouts);
+      const currentWorkouts = allWorkouts.filter(
         w => w.startDate >= rangeStartStr && w.startDate <= rangeEndStr
       );
-      const prevWorkouts = raw.workouts.filter(
+      const prevWorkouts = allWorkouts.filter(
         w => w.startDate >= prevStartStr && w.startDate <= prevEndStr
       );
 
-      const rangeStartDay = range.start.toISOString().split('T')[0];
-      const rangeEndDay = range.end.toISOString().split('T')[0];
+      const rangeStartDay = localDateKey(range.start);
+      const rangeEndDay = localDateKey(range.end);
       const totalFlights = raw.flights
         .filter(f => f.date >= rangeStartDay && f.date <= rangeEndDay)
         .reduce((sum, f) => sum + f.value, 0);

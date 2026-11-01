@@ -11,8 +11,8 @@
       "bundleIdentifier": "com.healthwrapped.app",
       "supportsTablet": false,
       "infoPlist": {
-        "NSHealthShareUsageDescription": "Health Wrapped reads your Apple Health data to create your personalized year-in-review summary. All processing happens on-device.",
-        "NSHealthUpdateUsageDescription": "Health Wrapped does not write any data to Apple Health."
+        "NSHealthShareUsageDescription": "Tempo reads your Apple Health data to create your personal recaps and insights. All processing happens on your device.",
+        "NSHealthUpdateUsageDescription": "Tempo does not write any data to Apple Health."
       }
     },
     "plugins": [],

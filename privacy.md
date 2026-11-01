@@ -1,6 +1,6 @@
 # Tempo Privacy Policy
 
-**Last updated: June 11, 2026**
+**Last updated: November 1, 2026**
 
 Tempo reads health data from Apple Health with your permission, solely to display summaries, trends and recaps to you. This includes:
 
@@ -15,6 +15,8 @@ Tempo reads health data from Apple Health with your permission, solely to displa
 ## On-device processing
 
 All processing happens entirely on your iPhone. Tempo does not collect, store on servers, upload, transmit, share, or sell any data, health-related or otherwise.
+
+If you tap Share on a Wrapped card, iOS creates an image of that card and sends it only to the app or person you choose.
 
 ## No accounts, no tracking
 

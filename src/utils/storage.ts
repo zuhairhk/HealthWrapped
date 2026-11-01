@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppSettings, YearlySummary } from '../types/health';
+import { isYearlySummaryFresh } from './summaryCalculations';
 
 const KEYS = {
   settings: 'app_settings',
-  summary: (year: number) => `yearly_summary_${year}`,
+  summary: (year: number) => `yearly_summary_v2_${year}`,
 };
 
 export const DEFAULT_STEP_GOALS = {
@@ -43,19 +44,20 @@ export async function getCachedSummary(year: number): Promise<YearlySummary | nu
   try {
     const raw = await AsyncStorage.getItem(KEYS.summary(year));
     if (!raw) return null;
-    return JSON.parse(raw) as YearlySummary;
+    const { cachedAt, summary } = JSON.parse(raw) as { cachedAt: number; summary: YearlySummary };
+    return isYearlySummaryFresh(year, cachedAt, Date.now()) ? summary : null;
   } catch {
     return null;
   }
 }
 
 export async function saveSummary(summary: YearlySummary): Promise<void> {
-  await AsyncStorage.setItem(KEYS.summary(summary.year), JSON.stringify(summary));
+  await AsyncStorage.setItem(KEYS.summary(summary.year), JSON.stringify({ cachedAt: Date.now(), summary }));
 }
 
 export async function clearCache(): Promise<void> {
   const keys = await AsyncStorage.getAllKeys();
-  const summaryKeys = keys.filter(k => k.startsWith('yearly_summary_'));
+  const summaryKeys = keys.filter(k => k.startsWith('yearly_summary_') || k.startsWith('recap_'));
   if (summaryKeys.length > 0) {
     await AsyncStorage.multiRemove(summaryKeys);
   }

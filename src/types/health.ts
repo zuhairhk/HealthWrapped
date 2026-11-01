@@ -20,7 +20,7 @@ export interface WorkoutSample {
 }
 
 export interface SleepSample {
-  value: number; // 0=inBed, 1=asleep, 2=awake, 3=deep, 4=core, 5=rem
+  value: number; // 0=inBed, 1=asleep, 2=awake, 3=core, 4=deep, 5=rem
   startDate: string;
   endDate: string;
 }

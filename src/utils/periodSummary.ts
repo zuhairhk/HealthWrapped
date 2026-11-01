@@ -7,6 +7,8 @@ import {
   WorkoutSample,
 } from '../types/health';
 import { DateRange } from './dateRanges';
+import { localDateKey } from './localDate';
+import { buildSleepNights, RawSleepSample } from './sleep';
 
 // ─── Build daily points from raw arrays ──────────────────────────────────────
 
@@ -17,7 +19,7 @@ export function buildDailyPoints(
   exerciseArr: { date: string; value: number }[],
   hrArr: { date: string; value: number }[],
   rhrArr: { date: string; value: number }[],
-  sleepArr: { date: string; value: number; start: string; end: string }[]
+  sleepArr: RawSleepSample[]
 ): DailyDataPoint[] {
   const map = new Map<string, DailyDataPoint>();
 
@@ -54,18 +56,11 @@ export function buildDailyPoints(
   });
   rhrSums.forEach((v, date) => { ensure(date).restingHR = v.sum / v.count; });
 
-  // sleep — accumulate asleep hours. HKCategoryValueSleepAnalysis:
-  // 1 = asleepUnspecified, 3 = asleepCore, 4 = asleepDeep, 5 = asleepREM
-  sleepArr
-    .filter(s => s.value === 1 || s.value === 3 || s.value === 4 || s.value === 5)
-    .forEach(s => {
-      const hours = (new Date(s.end).getTime() - new Date(s.start).getTime()) / 3600000;
-      const pt = ensure(s.date);
-      pt.sleepHours = (pt.sleepHours ?? 0) + hours;
-      if (s.value === 4 || s.value === 5) {
-        pt.deepRemHours = (pt.deepRemHours ?? 0) + hours;
-      }
-    });
+  buildSleepNights(sleepArr).forEach((night, date) => {
+    const pt = ensure(date);
+    pt.sleepHours = night.hours;
+    pt.deepRemHours = night.deepRemHours;
+  });
 
   return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -77,8 +72,8 @@ export function filterToRange(
   start: Date,
   end: Date
 ): DailyDataPoint[] {
-  const startStr = start.toISOString().split('T')[0];
-  const endStr = end.toISOString().split('T')[0];
+  const startStr = localDateKey(start);
+  const endStr = localDateKey(end);
   return points.filter(p => p.date >= startStr && p.date <= endStr);
 }
 

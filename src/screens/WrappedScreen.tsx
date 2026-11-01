@@ -1,18 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   Animated,
   Dimensions,
   Easing,
+  PixelRatio,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
+import Share from 'react-native-share';
 import { useHealthData } from '../hooks/useHealthData';
 import { YearlySummary } from '../types/health';
 import { colors, s } from '../utils/theme';
 import { formatNumber, formatDistance, monthName } from '../utils/summaryCalculations';
+import { defaultWrappedYear } from '../utils/dateRanges';
+import { parseLocalDate } from '../utils/localDate';
 import { Icon } from '../components/Icon';
+import { WrappedShareCard } from '../components/WrappedShareCard';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 
@@ -55,7 +62,7 @@ function buildSlides(summary: YearlySummary): Slide[] {
     {
       eyebrow: 'BEST STEP DAY',
       value: formatNumber(summary.bestStepDay.value),
-      detail: new Date(summary.bestStepDay.date).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }),
+      detail: parseLocalDate(summary.bestStepDay.date).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }),
       icon: 'trophy-outline',
     },
     {
@@ -166,9 +173,20 @@ const THEME_STYLES: Record<SlideTheme, {
 };
 
 export function WrappedScreen({ onClose }: Props) {
-  const { summary, loading } = useHealthData(new Date().getFullYear());
+  const currentYear = new Date().getFullYear();
+  const [year, setYear] = useState(defaultWrappedYear(new Date()));
+  const { summary, loading } = useHealthData(year);
   const [index, setIndex] = useState(0);
+  const [sharing, setSharing] = useState(false);
   const anim = useRef(new Animated.Value(0)).current;
+  const shareCardRef = useRef<View>(null);
+
+  // New users in January have no last year to look back on
+  useEffect(() => {
+    if (summary && summary.year === year && year !== currentYear && summary.totalSteps === 0) {
+      setYear(currentYear);
+    }
+  }, [summary]);
 
   useEffect(() => {
     anim.setValue(0);
@@ -190,7 +208,7 @@ export function WrappedScreen({ onClose }: Props) {
   }
 
   const slides = buildSlides(summary);
-  const slide = slides[index];
+  const slide = slides[Math.min(index, slides.length - 1)];
   const t = THEME_STYLES[slide.theme];
   const isLast = index === slides.length - 1;
 
@@ -205,8 +223,41 @@ export function WrappedScreen({ onClose }: Props) {
     setIndex(i => i - 1);
   };
 
+  const handleShare = async () => {
+    setSharing(true);
+    try {
+      const url = await captureRef(shareCardRef, {
+        format: 'png',
+        quality: 1,
+        result: 'tmpfile',
+        width: 1080 / PixelRatio.get(),
+        height: 1920 / PixelRatio.get(),
+      });
+      await Share.open({ url, type: 'image/png', failOnCancel: false });
+    } catch (e) {
+      console.warn('[Wrapped] share failed:', e);
+      Alert.alert('Could not share', 'Please try again.');
+    } finally {
+      setSharing(false);
+    }
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: t.bg }]}>
+      <WrappedShareCard
+        ref={shareCardRef}
+        eyebrow={slide.eyebrow}
+        value={slide.value}
+        detail={slide.detail}
+        icon={slide.icon}
+        bg={t.bg}
+        text={t.text}
+        sub={t.sub}
+        chip={t.chip}
+        chipIcon={t.chipIcon}
+        ghost={t.ghost}
+      />
+
       {/* Giant ghost icon backdrop */}
       <View style={styles.ghostWrap} pointerEvents="none">
         <Icon name={slide.icon} size={SCREEN_W * 1.1} color={t.ghost} />
@@ -264,17 +315,32 @@ export function WrappedScreen({ onClose }: Props) {
         <Text style={[styles.counter, { color: t.sub }]}>
           {index + 1} / {slides.length}
         </Text>
-        {isLast && (
-          <TouchableOpacity
-            onPress={onClose}
-            style={[styles.doneBtn, { backgroundColor: slide.theme === 'volt' ? '#111111' : colors.volt }]}
-            activeOpacity={0.85}
-          >
-            <Text style={[styles.doneText, { color: slide.theme === 'volt' ? colors.volt : '#111111' }]}>
-              Done
-            </Text>
-          </TouchableOpacity>
-        )}
+        <View style={styles.footerActions}>
+          {index > 0 && (
+            <TouchableOpacity
+              onPress={handleShare}
+              disabled={sharing}
+              style={[styles.shareBtn, { borderColor: t.sub }, sharing && styles.shareBtnBusy]}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Share this card"
+            >
+              <Icon name="share-outline" size={17} color={t.text} />
+              <Text style={[styles.shareText, { color: t.text }]}>Share</Text>
+            </TouchableOpacity>
+          )}
+          {isLast && (
+            <TouchableOpacity
+              onPress={onClose}
+              style={[styles.doneBtn, { backgroundColor: slide.theme === 'volt' ? '#111111' : colors.volt }]}
+              activeOpacity={0.85}
+            >
+              <Text style={[styles.doneText, { color: slide.theme === 'volt' ? colors.volt : '#111111' }]}>
+                Done
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       {/* Tap zones */}
@@ -361,6 +427,25 @@ const styles = StyleSheet.create({
   },
   counter: {
     fontSize: 13,
+    fontWeight: '700',
+  },
+  footerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: s.sm,
+  },
+  shareBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 50,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  shareBtnBusy: { opacity: 0.5 },
+  shareText: {
+    fontSize: 14,
     fontWeight: '700',
   },
   doneBtn: {

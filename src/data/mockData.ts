@@ -1,4 +1,5 @@
 import { DailySummary, MonthlySummary, WorkoutSample, YearlySummary } from '../types/health';
+import { localDateKey, parseLocalDate } from '../utils/localDate';
 
 const WORKOUT_TYPES: Record<number, string> = {
   37: 'Running',
@@ -24,7 +25,7 @@ function generateDailyData(year: number): DailySummary[] {
     const isWeekend = d.getDay() === 0 || d.getDay() === 6;
     const steps = isWeekend ? randomBetween(4000, 18000) : randomBetween(6000, 14000);
     days.push({
-      date: d.toISOString().split('T')[0],
+      date: localDateKey(d),
       steps,
       distance: parseFloat((steps * 0.00075).toFixed(2)),
       activeCalories: randomBetween(200, 900),
@@ -79,7 +80,7 @@ export function generateMockYearlySummary(year: number): YearlySummary {
 
   // Monthly summaries
   const monthlyData: MonthlySummary[] = Array.from({ length: 12 }, (_, i) => {
-    const monthDays = dailyData.filter(d => new Date(d.date).getMonth() === i);
+    const monthDays = dailyData.filter(d => parseLocalDate(d.date).getMonth() === i);
     const monthWorkouts = workouts.filter(w => new Date(w.startDate).getMonth() === i);
     const monthSteps = monthDays.reduce((s, d) => s + d.steps, 0);
     const totalSleep = monthDays.filter(d => d.sleepHours).reduce((s, d) => s + (d.sleepHours ?? 0), 0);
