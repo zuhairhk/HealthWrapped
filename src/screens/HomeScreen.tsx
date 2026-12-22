@@ -33,12 +33,11 @@ import { Icon } from '../components/Icon';
 
 interface Props {
   onOpenSettings: () => void;
-  onOpenWrapped: () => void;
   onOpenSleep: () => void;
   settingsVersion: number; // bumps when Settings closes, so edited goals show
 }
 
-export function HomeScreen({ onOpenSettings, onOpenWrapped, onOpenSleep, settingsVersion }: Props) {
+export function HomeScreen({ onOpenSettings, onOpenSleep, settingsVersion }: Props) {
   const [period, setPeriod] = useState<RecapPeriod>('week');
   const [year, setYear] = useState(new Date().getFullYear());
   const [showInsights, setShowInsights] = useState(false);
@@ -109,7 +108,6 @@ export function HomeScreen({ onOpenSettings, onOpenWrapped, onOpenSleep, setting
         title="Today"
         subtitle={parseLocalDate(today).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
         onOpenSettings={onOpenSettings}
-        onOpenWrapped={onOpenWrapped}
       />
 
       <SleepScoreCard night={night} recovery={recovery} onPress={onOpenSleep} />

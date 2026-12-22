@@ -28,7 +28,7 @@ const TABS: { key: Tab; label: string; icon: string; iconActive: string }[] = [
   { key: 'sleep',  label: 'Sleep',  icon: 'moon-outline',        iconActive: 'moon' },
 ];
 
-function TabBar({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
+function TabBar({ tab, setTab, onOpenWrapped }: { tab: Tab; setTab: (t: Tab) => void; onOpenWrapped: () => void }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.tabBar, { paddingBottom: insets.bottom || 16 }]}>
@@ -55,6 +55,17 @@ function TabBar({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
           </TouchableOpacity>
         );
       })}
+      {/* Opens the full-screen story over the current tab, so it is never the selected one */}
+      <TouchableOpacity
+        style={styles.tab}
+        onPress={onOpenWrapped}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel="Wrapped"
+      >
+        <Icon name="sparkles-outline" size={22} color={colors.muted} />
+        <Text style={styles.tabLabel}>Wrapped</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -96,12 +107,11 @@ function Tabs({ onResetOnboarding }: { onResetOnboarding: () => void }) {
   const renderScreen = () => {
     switch (tab) {
       case 'home':
-        return <HomeScreen onOpenSettings={openSettings} onOpenWrapped={openWrapped} onOpenSleep={() => setTab('sleep')} settingsVersion={settingsVersion} />;
+        return <HomeScreen onOpenSettings={openSettings} onOpenSleep={() => setTab('sleep')} settingsVersion={settingsVersion} />;
       case 'trends':
         return (
           <TrendsScreen
             onOpenSettings={openSettings}
-            onOpenWrapped={openWrapped}
             onOpenWorkouts={() => setSheet('workouts')}
             onOpenTrend={openTrend}
           />
@@ -115,7 +125,7 @@ function Tabs({ onResetOnboarding }: { onResetOnboarding: () => void }) {
     <View style={styles.container}>
       <SafeAreaView style={styles.topSafe} edges={['top']} />
       <View style={styles.screen}>{renderScreen()}</View>
-      <TabBar tab={tab} setTab={setTab} />
+      <TabBar tab={tab} setTab={setTab} onOpenWrapped={openWrapped} />
 
       <Modal visible={sheet === 'wrapped'} animationType="slide" onRequestClose={close}>
         <WrappedScreen onClose={close} />

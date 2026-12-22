@@ -10,12 +10,11 @@ import { rangeStart, TREND_METRICS, TrendMetric, TrendRange } from '../utils/tre
 
 interface Props {
   onOpenSettings: () => void;
-  onOpenWrapped: () => void;
   onOpenWorkouts: () => void;
   onOpenTrend: (metric: TrendMetric, range: TrendRange) => void;
 }
 
-export function TrendsScreen({ onOpenSettings, onOpenWrapped, onOpenWorkouts, onOpenTrend }: Props) {
+export function TrendsScreen({ onOpenSettings, onOpenWorkouts, onOpenTrend }: Props) {
   const { points, today, loading, loadingOlder, refreshing, refresh, loadBackTo } = useDailyHistory();
   const [range, setRange] = useState<TrendRange>('month');
 
@@ -29,7 +28,7 @@ export function TrendsScreen({ onOpenSettings, onOpenWrapped, onOpenWorkouts, on
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}
     >
-      <ScreenHeader title="Trends" onOpenSettings={onOpenSettings} onOpenWrapped={onOpenWrapped} />
+      <ScreenHeader title="Trends" onOpenSettings={onOpenSettings} />
       <View style={styles.body}>
         <RangeControl range={range} onChange={setRange} />
         <TouchableOpacity style={styles.workouts} onPress={onOpenWorkouts} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="All workouts">
