@@ -283,7 +283,7 @@ export function WrappedScreen({ onClose }: Props) {
             />
           ))}
         </View>
-        <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={10}>
+        <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
           <Icon name="close" size={20} color={t.sub} />
         </TouchableOpacity>
       </View>

@@ -32,19 +32,23 @@ export function TodayStepsCard() {
     if (!steps || width === 0) return null;
     const max = Math.max(1, ...steps.today, ...steps.average);
     const at = (v: number, hour: number) => ({
-      x: PAD + ((hour + 1) / 24) * (width - PAD * 2),
+      x: PAD + (hour / 24) * (width - PAD * 2),
       y: PAD + (1 - v / max) * (HEIGHT - PAD * 2),
     });
-    const line = (values: number[]) => [at(0, -1), ...values.map(at)];
-    return { today: line(steps.today), average: steps.average.length > 0 ? line(steps.average) : [] };
+    // Each total is for the end of its hour, except the last one today, which is for now
+    const line = (values: number[], end = 24) => [at(0, 0), ...values.map((v, h) => at(v, Math.min(h + 1, end)))];
+    return {
+      today: line(steps.today, steps.hourNow),
+      average: steps.average.length > 0 ? line(steps.average) : [],
+      usual: steps.usualNow != null ? at(steps.usualNow, steps.hourNow) : null,
+    };
   }, [steps, width]);
 
   if (!steps) return null;
-  const now = steps.today.length - 1;
-  const count = steps.today[now];
-  const usual = steps.average[now];
+  const count = steps.today[steps.today.length - 1];
+  const usual = steps.usualNow;
   const tip = lines?.today[lines.today.length - 1];
-  const usualTip = lines?.average[now + 1];
+  const usualTip = lines?.usual;
 
   return (
     <Card title="Steps today">

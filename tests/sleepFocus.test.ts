@@ -261,4 +261,29 @@ test('steps today run against an average day', () => {
   assert.equal(t.today[10], 500);
   assert.equal(t.average[10], 2000);
   assert.equal(t.average[23], 3500);
+  assert.equal(t.usualNow, 2000);
+});
+
+test('usual steps by now counts only the part of the hour gone by', () => {
+  const at = (h: number, m = 0) => new Date(2026, 2, 17, h, m);
+  const yesterday = new Date(2026, 2, 16, 9);
+  const t = buildTodaySteps([{ start: yesterday, value: 1000 }], at(9, 15));
+  assert.equal(t.hourNow, 9.25);
+  assert.equal(t.usualNow, 250);
+  assert.equal(buildTodaySteps([], at(9, 15)).usualNow, null);
+});
+
+test('the score equals the sum of the parts shown', () => {
+  for (let m = 200; m <= 480; m += 7) {
+    const parts = scoreParts({ hours: m / 60, bedtimeMinutes: -60 + m / 9, awakeMinutes: m / 12 }, -60);
+    const shown = Math.round(parts.duration) + Math.round(parts.bedtime!) + Math.round(parts.interruptions!);
+    assert.equal(totalScore(parts), shown);
+  }
+});
+
+test('catch-up advice does not ask for a bedtime already met', () => {
+  const points = nights('2026-03-17', 10).map(p => ({ ...p, sleepHours: 7 }));
+  assert.match(adviceFor(points, '2026-03-17', []).text, /asleep by 10:30 PM/);
+  points[9].bedtimeMinutes = -100;
+  assert.match(adviceFor(points, '2026-03-17', []).text, /Another like it/);
 });

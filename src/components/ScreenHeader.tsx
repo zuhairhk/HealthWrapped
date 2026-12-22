@@ -18,7 +18,7 @@ export function ScreenHeader({ title, subtitle, onOpenSettings, onOpenWrapped }:
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
       {onOpenWrapped && (
-        <TouchableOpacity onPress={onOpenWrapped} style={styles.wrapped} activeOpacity={0.7} accessibilityRole="button">
+        <TouchableOpacity onPress={onOpenWrapped} style={styles.wrapped} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Wrapped">
           <Icon name="sparkles" size={13} color={colors.volt} />
           <Text style={styles.wrappedText}>Wrapped</Text>
         </TouchableOpacity>

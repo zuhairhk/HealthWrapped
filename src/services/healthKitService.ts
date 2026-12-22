@@ -393,6 +393,19 @@ function mockNight(wakeDay: Date, rand: () => number): RawSleepSample[] {
   return out;
 }
 
+function mockHourlySteps(startDate: Date, endDate: Date): { start: Date; value: number }[] {
+  const out: { start: Date; value: number }[] = [];
+  const t = new Date(startDate);
+  while (t <= endDate) {
+    const rand = seededRandom(t.toISOString());
+    const h = t.getHours();
+    const base = h < 7 ? 0 : h < 9 ? 1200 : h < 17 ? 450 : h < 20 ? 1100 : 150;
+    out.push({ start: new Date(t), value: Math.round(base * (0.4 + rand() * 1.2)) });
+    t.setHours(t.getHours() + 1);
+  }
+  return out;
+}
+
 function generateMockDailyData(startDate: Date, endDate: Date): DailyDataResult {
   const TYPES = ['Running', 'Walking', 'Cycling', 'HIIT', 'Strength Training', 'Yoga'];
   const result: DailyDataResult = {
@@ -406,7 +419,11 @@ function generateMockDailyData(startDate: Date, endDate: Date): DailyDataResult 
     const rand = seededRandom(date);
     const rnd = (min: number, max: number) => Math.floor(rand() * (max - min + 1)) + min;
     const isWeekend = cur.getDay() === 0 || cur.getDay() === 6;
-    const steps = isWeekend ? rnd(4000, 15000) : rnd(6000, 13000);
+    const wholeDay = isWeekend ? rnd(4000, 15000) : rnd(6000, 13000);
+    // Today is still filling up, and has to match the hourly chart on Home
+    const steps = date === localDateKey(now)
+      ? mockHourlySteps(cur, now).reduce((sum, h) => sum + h.value, 0)
+      : wholeDay;
     result.steps.push({ date, value: steps });
     result.distance.push({ date, value: steps * 0.00075 });
     result.calories.push({ date, value: rnd(260, 760) });
@@ -579,16 +596,7 @@ export async function fetchFirstDataDate(): Promise<Date | null> {
 // Steps per hour, oldest first
 export async function fetchHourlySteps(startDate: Date, endDate: Date): Promise<{ start: Date; value: number }[]> {
   if (IS_MOCK_MODE) {
-    const out: { start: Date; value: number }[] = [];
-    const t = new Date(startDate);
-    while (t <= endDate) {
-      const rand = seededRandom(t.toISOString());
-      const h = t.getHours();
-      const base = h < 7 ? 0 : h < 9 ? 1200 : h < 17 ? 450 : h < 20 ? 1100 : 150;
-      out.push({ start: new Date(t), value: Math.round(base * (0.4 + rand() * 1.2)) });
-      t.setHours(t.getHours() + 1);
-    }
-    return out;
+    return mockHourlySteps(startDate, endDate);
   }
   const hk = getHK();
   if (!hk) return [];

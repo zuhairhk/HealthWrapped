@@ -34,11 +34,14 @@ export function adviceFor(points: DailyDataPoint[], date: string, links: HabitLi
   const debt = sleepDebt(points, date);
 
   if (debt != null && debt >= 5) {
+    const target = usual != null ? roundTo5(usual - 30) : null;
+    const alreadyEarly = target != null && last?.bedtimeMinutes != null && last.bedtimeMinutes <= target;
     found.push({
       id: 'debt', icon: 'battery-half-outline', title: 'Catch up tonight',
-      text: usual != null
-        ? `You're about ${Math.round(debt)} hours short this week. Try to be asleep by ${formatClockMinutes(roundTo5(usual - 30))}.`
-        : `You're about ${Math.round(debt)} hours short this week. Go to bed 30 minutes earlier tonight.`,
+      text: `You're about ${Math.round(debt)} hours short this week. ${
+        alreadyEarly ? 'Last night was an early one. Another like it will help, and so will a later alarm if you can.'
+        : target != null ? `Try to be asleep by ${formatClockMinutes(target)}.`
+        : 'Go to bed 30 minutes earlier tonight.'}`,
     });
   }
 

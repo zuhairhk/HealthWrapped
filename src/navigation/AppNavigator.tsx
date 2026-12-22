@@ -41,6 +41,7 @@ function TabBar({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
             onPress={() => setTab(t.key)}
             activeOpacity={0.7}
             accessibilityRole="tab"
+            accessibilityLabel={t.label}
             accessibilityState={{ selected: active }}
           >
             <Icon
@@ -62,7 +63,7 @@ function SheetPage({ onClose, children }: { onClose: () => void; children: React
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <TouchableOpacity onPress={onClose} style={styles.back} hitSlop={8} accessibilityRole="button">
+      <TouchableOpacity onPress={onClose} style={styles.back} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close">
         <Icon name="chevron-down" size={20} color={colors.text} />
         <Text style={styles.backText}>Close</Text>
       </TouchableOpacity>

@@ -32,7 +32,7 @@ export function TrendsScreen({ onOpenSettings, onOpenWrapped, onOpenWorkouts, on
       <ScreenHeader title="Trends" onOpenSettings={onOpenSettings} onOpenWrapped={onOpenWrapped} />
       <View style={styles.body}>
         <RangeControl range={range} onChange={setRange} />
-        <TouchableOpacity style={styles.workouts} onPress={onOpenWorkouts} activeOpacity={0.8} accessibilityRole="button">
+        <TouchableOpacity style={styles.workouts} onPress={onOpenWorkouts} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="All workouts">
           <Icon name="barbell-outline" size={18} color={colors.text} />
           <Text style={styles.workoutsText}>All workouts</Text>
           <Icon name="chevron-forward" size={16} color={colors.faint} />

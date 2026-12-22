@@ -59,12 +59,13 @@ export function scoreParts(
   return { duration, bedtime, interruptions };
 }
 
-// Parts we can't measure are left out and the rest scaled up, never counted as zero
+// Parts we can't measure are left out and the rest scaled up, never counted as zero.
+// Rounds each part first, so the total always matches the parts shown beside it.
 export function totalScore(parts: ScoreParts): number {
-  let earned = parts.duration;
+  let earned = Math.round(parts.duration);
   let available = SCORE_WEIGHTS.duration;
-  if (parts.bedtime != null) { earned += parts.bedtime; available += SCORE_WEIGHTS.bedtime; }
-  if (parts.interruptions != null) { earned += parts.interruptions; available += SCORE_WEIGHTS.interruptions; }
+  if (parts.bedtime != null) { earned += Math.round(parts.bedtime); available += SCORE_WEIGHTS.bedtime; }
+  if (parts.interruptions != null) { earned += Math.round(parts.interruptions); available += SCORE_WEIGHTS.interruptions; }
   return Math.round((earned / available) * 100);
 }
 
