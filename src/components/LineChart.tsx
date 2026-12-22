@@ -33,8 +33,8 @@ export function LineChart({
     if (average != null) present.push(average);
     const lo = present.length > 0 ? Math.min(...present) : 0;
     const hi = present.length > 0 ? Math.max(...present) : 1;
-    const span = hi - lo || Math.max(1, Math.abs(hi) * 0.1);
-    const y = (v: number) => PAD_Y + (1 - (v - lo) / span) * (height - PAD_Y * 2);
+    // A flat line has no range of its own, so it runs through the middle
+    const y = (v: number) => PAD_Y + (hi > lo ? 1 - (v - lo) / (hi - lo) : 0.5) * (height - PAD_Y * 2);
     const step = values.length > 1 ? (plotW - PAD_X * 2) / (values.length - 1) : 0;
     return {
       xy: values.map((v, i): XY | null => (v == null ? null : { x: PAD_X + i * step, y: y(v) })),
