@@ -107,7 +107,6 @@ test('daily points take sleep from the night', () => {
   assert.equal(points.length, 1);
   assert.equal(points[0].date, '2026-03-17');
   assert.equal(points[0].sleepHours, 8);
-  assert.equal(points[0].deepRemHours, 8);
 });
 
 test('range filter uses local days', () => {

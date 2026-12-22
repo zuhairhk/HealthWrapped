@@ -1,7 +1,9 @@
 PODS:
   - BVLinearGradient (2.8.3):
     - React-Core
-  - EXConstants (56.0.17):
+  - EXApplication (56.0.3):
+    - ExpoModulesCore
+  - EXConstants (56.0.27):
     - ExpoModulesCore
   - Expo (56.0.9):
     - ExpoModulesCore
@@ -76,6 +78,31 @@ PODS:
     - ExpoModulesJSI
     - ExpoModulesWorklets
     - RNWorklets
+  - ExpoNotifications (56.0.26):
+    - ExpoModulesCore
+  - ExpoScreenOrientation (56.0.5):
+    - ExpoModulesCore
+    - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - React-Core
+    - React-Core-prebuilt
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/bridging
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
   - FBLazyVector (0.85.3)
   - hermes-engine (250829098.0.10):
     - hermes-engine/Pre-built (= 250829098.0.10)
@@ -2349,11 +2376,14 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
+  - SleepObserver (1.0.0):
+    - ExpoModulesCore
   - Yoga (0.0.0)
 
 DEPENDENCIES:
   - BVLinearGradient (from `../node_modules/react-native-linear-gradient`)
-  - EXConstants (from `../node_modules/expo/node_modules/expo-constants/ios`)
+  - EXApplication (from `../node_modules/expo-application/ios`)
+  - EXConstants (from `../node_modules/expo-constants/ios`)
   - Expo (from `../node_modules/expo`)
   - ExpoAsset (from `../node_modules/expo/node_modules/expo-asset/ios`)
   - "ExpoDomWebView (from `../node_modules/expo/node_modules/@expo/dom-webview/ios`)"
@@ -2365,6 +2395,8 @@ DEPENDENCIES:
   - ExpoModulesJSI (from `../node_modules/expo-modules-jsi/apple`)
   - ExpoModulesWorklets (from `../node_modules/expo-modules-core/ExpoModulesWorklets.podspec`)
   - ExpoModulesWorkletsAdapter (from `../node_modules/expo-modules-core`)
+  - ExpoNotifications (from `../node_modules/expo-notifications/ios`)
+  - ExpoScreenOrientation (from `../node_modules/expo-screen-orientation/ios`)
   - FBLazyVector (from `../node_modules/react-native/Libraries/FBLazyVector`)
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
   - NitroModules (from `../node_modules/react-native-nitro-modules`)
@@ -2452,13 +2484,16 @@ DEPENDENCIES:
   - RNSVG (from `../node_modules/react-native-svg`)
   - RNVectorIcons (from `../node_modules/react-native-vector-icons`)
   - RNWorklets (from `../node_modules/react-native-worklets`)
+  - SleepObserver (from `../modules/sleep-observer/ios`)
   - Yoga (from `../node_modules/react-native/ReactCommon/yoga`)
 
 EXTERNAL SOURCES:
   BVLinearGradient:
     :path: "../node_modules/react-native-linear-gradient"
+  EXApplication:
+    :path: "../node_modules/expo-application/ios"
   EXConstants:
-    :path: "../node_modules/expo/node_modules/expo-constants/ios"
+    :path: "../node_modules/expo-constants/ios"
   Expo:
     :path: "../node_modules/expo"
   ExpoAsset:
@@ -2481,6 +2516,10 @@ EXTERNAL SOURCES:
     :podspec: "../node_modules/expo-modules-core/ExpoModulesWorklets.podspec"
   ExpoModulesWorkletsAdapter:
     :path: "../node_modules/expo-modules-core"
+  ExpoNotifications:
+    :path: "../node_modules/expo-notifications/ios"
+  ExpoScreenOrientation:
+    :path: "../node_modules/expo-screen-orientation/ios"
   FBLazyVector:
     :path: "../node_modules/react-native/Libraries/FBLazyVector"
   hermes-engine:
@@ -2654,12 +2693,15 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native-vector-icons"
   RNWorklets:
     :path: "../node_modules/react-native-worklets"
+  SleepObserver:
+    :path: "../modules/sleep-observer/ios"
   Yoga:
     :path: "../node_modules/react-native/ReactCommon/yoga"
 
 SPEC CHECKSUMS:
   BVLinearGradient: cb006ba232a1f3e4f341bb62c42d1098c284da70
-  EXConstants: 659c2e5593243436fd8ed4ba6225d2ebd045d84a
+  EXApplication: e6040c92edc5522accd62852342e6b14742d42c0
+  EXConstants: 9d3531b15141ea2e24f4b48d51050291f83ccce7
   Expo: 9ca20ca4a888b3de7c1a99f93e094c486dfe5b36
   ExpoAsset: c3045ed094105f5f2bf332e36ef1bd63401c948f
   ExpoDomWebView: 27205be8754f9992913b8a9a08e65019f2207075
@@ -2671,6 +2713,8 @@ SPEC CHECKSUMS:
   ExpoModulesJSI: 8028268310770bed2f3f3aec6e7bf150714841b1
   ExpoModulesWorklets: 3a5a7126f22ccacf3189bdf0be37022efd5e4578
   ExpoModulesWorkletsAdapter: 55b4c82542c105f4e8feaec832832487e6c674c0
+  ExpoNotifications: c26fd8557c759cec54abacfd54db48a4cffa70da
+  ExpoScreenOrientation: 75ebc86da7f64e94d34d10a743acbd75f9814dd6
   FBLazyVector: 24e62c765683b8d89006a88a2c8f5cf019f0074d
   hermes-engine: b3f930fafd832e2ca27c78d56ab043978d8efc88
   NitroModules: 16bc17a076b12304d608f7c915b9d321f56dfc19
@@ -2757,6 +2801,7 @@ SPEC CHECKSUMS:
   RNSVG: 04044c3abcf177fd674a1a3d13097efa1adebcbe
   RNVectorIcons: 97f26211c07d69e45b189f9dd0dbbe5e2d2b0b92
   RNWorklets: 4931990f73bc8f347586918b2e13f11dfadf3b75
+  SleepObserver: f6285adcdf34272a66c7ae5c3e93cc9714c40b57
   Yoga: 77dfa8673de2874e1855002ae59c68b8be9b007b
 
 PODFILE CHECKSUM: a3dc7f97712676dcab311b0cc4ed93e8964d8bf5

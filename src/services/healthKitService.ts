@@ -23,7 +23,6 @@ export interface DailyDataResult {
   restingHR: { date: string; value: number }[];
   sleep: RawSleepSample[];
   workouts: WorkoutSample[];
-  vo2Max?: number;
   flights: { date: string; value: number }[];
 }
 
@@ -257,7 +256,7 @@ async function workoutAverageHeartRate(w: any): Promise<number | undefined> {
   }
 }
 
-async function toWorkoutSample(w: any): Promise<WorkoutSample> {
+async function toWorkoutSample(w: any, withHeartRate = true): Promise<WorkoutSample> {
   return {
     id:           w.uuid ?? String(Math.random()),
     type:         workoutName(w.workoutActivityType),
@@ -268,7 +267,7 @@ async function toWorkoutSample(w: any): Promise<WorkoutSample> {
     startDate:    w.startDate instanceof Date ? w.startDate.toISOString() : w.startDate,
     endDate:      w.endDate   instanceof Date ? w.endDate.toISOString()   : w.endDate,
     sourceName:   w.sourceRevision?.source?.name,
-    averageHeartRate: await workoutAverageHeartRate(w),
+    averageHeartRate: withHeartRate ? await workoutAverageHeartRate(w) : undefined,
   };
 }
 
@@ -278,7 +277,7 @@ async function fetchWorkouts(HKit: any, year: number): Promise<WorkoutSample[]> 
     const samples = await HKit.queryWorkoutSamples({
       filter: yearFilter(year), limit: 1000,
     });
-    return await Promise.all((samples ?? []).map(toWorkoutSample));
+    return await Promise.all((samples ?? []).map((w: any) => toWorkoutSample(w)));
   } catch (e) {
     console.warn('[HK] workouts error:', e);
     return [];
@@ -357,71 +356,87 @@ export async function fetchWorkoutsForYear(year: number): Promise<WorkoutSample[
 
 // ─── Daily data for a date range ─────────────────────────────────────────────
 
+// Same day in, same numbers out, so every screen and every take agrees
+function seededRandom(key: string): () => number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  return () => {
+    h = (h + 0x6D2B79F5) | 0;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// One Apple Watch style night: 90 minute cycles, more deep early, more REM late
+function mockNight(wakeDay: Date, rand: () => number): RawSleepSample[] {
+  const start = new Date(wakeDay);
+  start.setDate(start.getDate() - 1);
+  start.setHours(22, 35 + Math.floor(rand() * 70), 0, 0);
+  const hours = 6.3 + rand() * 2.1;
+  const end = start.getTime() + hours * 3600000;
+  const out: RawSleepSample[] = [];
+  let t = start.getTime();
+  const add = (value: number, minutes: number) => {
+    const stop = Math.min(end, t + minutes * 60000);
+    if (stop <= t) return;
+    out.push({ value, start: new Date(t).toISOString(), end: new Date(stop).toISOString(), source: 'demo.watch' });
+    t = stop;
+  };
+  for (let cycle = 0; t < end; cycle++) {
+    add(3, 18 + rand() * 14);
+    add(4, Math.max(4, 34 - cycle * 9 + rand() * 8));
+    add(3, 16 + rand() * 12);
+    add(5, 8 + cycle * 7 + rand() * 8);
+    if (rand() < 0.6) add(2, 2 + rand() * 8);
+  }
+  return out;
+}
+
 function generateMockDailyData(startDate: Date, endDate: Date): DailyDataResult {
-  const WORKOUT_TYPES_LIST = ['Running', 'Walking', 'Cycling', 'HIIT', 'Strength Training', 'Yoga'];
-  const steps: { date: string; value: number }[] = [];
-  const distance: { date: string; value: number }[] = [];
-  const calories: { date: string; value: number }[] = [];
-  const exercise: { date: string; value: number }[] = [];
-  const heartRate: { date: string; value: number }[] = [];
-  const restingHR: { date: string; value: number }[] = [];
-  const sleep: RawSleepSample[] = [];
-  const workouts: WorkoutSample[] = [];
-  const flights: { date: string; value: number }[] = [];
-
-  const rnd = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
-
-  let cur = new Date(startDate);
+  const TYPES = ['Running', 'Walking', 'Cycling', 'HIIT', 'Strength Training', 'Yoga'];
+  const result: DailyDataResult = {
+    steps: [], distance: [], calories: [], exercise: [], heartRate: [], restingHR: [], sleep: [], workouts: [], flights: [],
+  };
+  const now = new Date();
+  const cur = new Date(startDate);
   cur.setHours(0, 0, 0, 0);
-  let wIdx = 0;
-  while (cur <= endDate) {
-    const dateStr = localDateKey(cur);
+  while (cur <= endDate && cur <= now) {
+    const date = localDateKey(cur);
+    const rand = seededRandom(date);
+    const rnd = (min: number, max: number) => Math.floor(rand() * (max - min + 1)) + min;
     const isWeekend = cur.getDay() === 0 || cur.getDay() === 6;
-    const s = isWeekend ? rnd(4000, 18000) : rnd(6000, 14000);
-    steps.push({ date: dateStr, value: s });
-    distance.push({ date: dateStr, value: parseFloat((s * 0.00075).toFixed(3)) });
-    calories.push({ date: dateStr, value: rnd(200, 900) });
-    exercise.push({ date: dateStr, value: rnd(0, 90) });
-    heartRate.push({ date: dateStr, value: rnd(65, 95) });
-    restingHR.push({ date: dateStr, value: rnd(52, 68) });
-    flights.push({ date: dateStr, value: rnd(2, 18) });
+    const steps = isWeekend ? rnd(4000, 15000) : rnd(6000, 13000);
+    result.steps.push({ date, value: steps });
+    result.distance.push({ date, value: steps * 0.00075 });
+    result.calories.push({ date, value: rnd(260, 760) });
+    result.exercise.push({ date, value: rnd(5, 55) });
+    result.heartRate.push({ date, value: rnd(65, 90) });
+    result.restingHR.push({ date, value: rnd(54, 64) });
+    result.flights.push({ date, value: rnd(2, 18) });
+    result.sleep.push(...mockNight(cur, rand));
 
-    // Sleep: ~7pm to 7am next day
-    const sleepStart = new Date(cur);
-    sleepStart.setHours(22, rnd(0, 59), 0, 0);
-    const sleepEnd = new Date(cur.getTime() + 86400000);
-    sleepEnd.setHours(6, rnd(0, 59), 0, 0);
-    sleep.push({
-      value: 1,
-      start: sleepStart.toISOString(),
-      end: sleepEnd.toISOString(),
-    });
-
-    // Workouts ~every 3rd day
-    if (wIdx % 3 === 0) {
-      const type = WORKOUT_TYPES_LIST[rnd(0, WORKOUT_TYPES_LIST.length - 1)];
+    if (rand() < 0.4) {
+      const type = TYPES[rnd(0, TYPES.length - 1)];
       const duration = rnd(20, 75);
-      const wStart = new Date(cur);
-      wStart.setHours(7, 0, 0, 0);
-      workouts.push({
-        id: `mock-${dateStr}-${wIdx}`,
+      const start = new Date(cur);
+      start.setHours(7, 30, 0, 0);
+      result.workouts.push({
+        id: `mock-${date}`,
         type,
         activityType: 0,
         duration,
         distance: ['Running', 'Walking', 'Cycling'].includes(type) ? parseFloat((duration * 0.15).toFixed(2)) : undefined,
         calories: rnd(150, 600),
-        startDate: wStart.toISOString(),
-        endDate: new Date(wStart.getTime() + duration * 60000).toISOString(),
+        startDate: start.toISOString(),
+        endDate: new Date(start.getTime() + duration * 60000).toISOString(),
         sourceName: 'Apple Watch',
         averageHeartRate: rnd(110, 165),
       });
     }
-
-    cur = new Date(cur.getTime() + 86400000);
-    wIdx++;
+    cur.setDate(cur.getDate() + 1);
   }
-
-  return { steps, distance, calories, exercise, heartRate, restingHR, sleep, workouts, flights };
+  return result;
 }
 
 async function fetchDailySumRange(
@@ -503,7 +518,8 @@ async function fetchWorkoutsRange(
     const samples = await HKit.queryWorkoutSamples({
       filter: dateFilter(startDate, endDate), limit: 1000,
     });
-    return await Promise.all((samples ?? []).map(toWorkoutSample));
+    // One extra query per workout, and daily history never shows heart rate
+    return await Promise.all((samples ?? []).map((w: any) => toWorkoutSample(w, false)));
   } catch (e) {
     console.warn('[HK] fetchWorkoutsRange error:', e);
     return [];
@@ -523,7 +539,7 @@ export async function fetchDailyDataPoints(
   if (!hk) return generateMockDailyData(startDate, endDate);
   const HKit = hk.default ?? hk;
 
-  const [steps, distanceRaw, calories, exercise, heartRate, restingHRData, sleep, workouts, vo2Max, flights] =
+  const [steps, distanceRaw, calories, exercise, heartRate, restingHRData, sleep, workouts, flights] =
     await Promise.all([
       fetchDailySumRange(HKit, IDS.steps, 'count', startDate, endDate),
       fetchDailySumRange(HKit, IDS.distance, 'm', startDate, endDate),
@@ -533,11 +549,68 @@ export async function fetchDailyDataPoints(
       fetchDailyAvgRange(HKit, IDS.restingHR, 'count/min', startDate, endDate),
       fetchSleepRange(HKit, startDate, endDate),
       fetchWorkoutsRange(HKit, startDate, endDate),
-      fetchLatest(HKit, IDS.vo2max, 'ml/(kg*min)', new Date().getFullYear()),
       fetchDailySumRange(HKit, IDS.flights, 'count', startDate, endDate),
     ]);
 
   const distance = distanceRaw.map(d => ({ ...d, value: d.value / 1000 }));
 
-  return { steps, distance, calories, exercise, heartRate, restingHR: restingHRData, sleep, workouts, vo2Max, flights };
+  return { steps, distance, calories, exercise, heartRate, restingHR: restingHRData, sleep, workouts, flights };
+}
+
+// First day with steps or sleep, so "All" knows how far back to load
+export async function fetchFirstDataDate(): Promise<Date | null> {
+  if (IS_MOCK_MODE) return new Date(new Date().getFullYear() - 2, 2, 1);
+  const hk = getHK();
+  if (!hk) return null;
+  const HKit = hk.default ?? hk;
+  try {
+    const [steps, sleep] = await Promise.all([
+      HKit.queryQuantitySamples(IDS.steps, { unit: 'count', limit: 1, ascending: true }),
+      HKit.queryCategorySamples(IDS.sleep, { limit: 1, ascending: true }),
+    ]);
+    const times = [steps?.[0], sleep?.[0]].filter(Boolean).map((x: any) => new Date(x.startDate).getTime());
+    return times.length > 0 ? new Date(Math.min(...times)) : null;
+  } catch (e) {
+    console.warn('[HK] first date error:', e);
+    return null;
+  }
+}
+
+// Steps per hour, oldest first
+export async function fetchHourlySteps(startDate: Date, endDate: Date): Promise<{ start: Date; value: number }[]> {
+  if (IS_MOCK_MODE) {
+    const out: { start: Date; value: number }[] = [];
+    const t = new Date(startDate);
+    while (t <= endDate) {
+      const rand = seededRandom(t.toISOString());
+      const h = t.getHours();
+      const base = h < 7 ? 0 : h < 9 ? 1200 : h < 17 ? 450 : h < 20 ? 1100 : 150;
+      out.push({ start: new Date(t), value: Math.round(base * (0.4 + rand() * 1.2)) });
+      t.setHours(t.getHours() + 1);
+    }
+    return out;
+  }
+  const hk = getHK();
+  if (!hk) return [];
+  const HKit = hk.default ?? hk;
+  try {
+    const results = await HKit.queryStatisticsCollectionForQuantity(
+      IDS.steps, ['cumulativeSum'], startDate, { hour: 1 },
+      { filter: dateFilter(startDate, endDate), unit: 'count' }
+    );
+    return (results ?? [])
+      .filter((r: any) => r.sumQuantity?.quantity != null)
+      .map((r: any) => ({ start: new Date(r.startDate), value: r.sumQuantity.quantity }));
+  } catch (e) {
+    console.warn('[HK] hourly steps error:', e);
+    return [];
+  }
+}
+
+// Health data is encrypted while the phone is locked, and queries then look empty
+export function canReadHealthData(): boolean {
+  if (IS_MOCK_MODE) return true;
+  const hk = getHK();
+  const HKit = hk?.default ?? hk;
+  try { return HKit?.isProtectedDataAvailable?.() ?? true; } catch { return true; }
 }

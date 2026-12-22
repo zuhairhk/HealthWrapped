@@ -121,6 +121,16 @@ export interface AppSettings {
   selectedYear: number;
   lastRefreshed?: string;
   stepGoals: StepGoals;
+  hiddenHabits: HabitId[];
+  reminders: ReminderSettings;
+}
+
+export type HabitId = 'journal' | 'meditate' | 'noCaffeine' | 'noScreens';
+
+export interface ReminderSettings {
+  windDown: boolean;
+  caffeine: boolean;
+  morningScore: boolean;
 }
 
 export type RecapPeriod = 'week' | 'month' | 'year';
@@ -134,17 +144,13 @@ export interface DailyDataPoint {
   avgHeartRate?: number;
   restingHR?: number;
   sleepHours?: number;
-  deepRemHours?: number; // deep + REM sleep, for quality scoring
-}
-
-export interface TrendBucket {
-  label: string;
-  date: string;
-  steps: number;
-  calories: number;
-  exerciseMinutes: number;
-  sleepHours: number;
-  sleepScore: number; // 0-100, 0 when no sleep data
+  napHours?: number;
+  bedtimeMinutes?: number; // see SleepNight
+  wakeMinutes?: number;
+  awakeMinutes?: number;
+  sleepScore?: number; // 0-100, see utils/sleepScore
+  flights?: number;
+  workouts?: number;
 }
 
 export interface Insight {
@@ -170,10 +176,8 @@ export interface PeriodSummary {
   avgSleepHours: number | null;
   sleepScore: number | null; // 0-100
   avgRestingHR: number | null;
-  vo2Max: number | null;
   bestStepDay: { date: string; steps: number } | null;
   longestWorkout: WorkoutSample | null;
-  trendBuckets: TrendBucket[];
   insights: Insight[];
   stepsChangePercent: number | null;
   caloriesChangePercent: number | null;

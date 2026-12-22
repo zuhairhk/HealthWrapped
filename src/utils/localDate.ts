@@ -12,3 +12,10 @@ export function localDateKey(d: Date): string {
 export function parseLocalDate(key: string): Date {
   return new Date(key + 'T00:00:00');
 }
+
+// Moves by calendar days, so clock changes never skip or repeat a day
+export function addDays(key: string, days: number): string {
+  const d = parseLocalDate(key);
+  d.setDate(d.getDate() + days);
+  return localDateKey(d);
+}

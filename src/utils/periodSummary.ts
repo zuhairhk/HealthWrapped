@@ -3,12 +3,14 @@ import {
   Insight,
   PeriodSummary,
   RecapPeriod,
-  TrendBucket,
   WorkoutSample,
 } from '../types/health';
 import { DateRange } from './dateRanges';
 import { localDateKey } from './localDate';
 import { buildSleepNights, RawSleepSample } from './sleep';
+import { withSleepScores } from './sleepScore';
+
+export const MIN_NIGHT_HOURS = 1.5;
 
 // ─── Build daily points from raw arrays ──────────────────────────────────────
 
@@ -19,7 +21,9 @@ export function buildDailyPoints(
   exerciseArr: { date: string; value: number }[],
   hrArr: { date: string; value: number }[],
   rhrArr: { date: string; value: number }[],
-  sleepArr: RawSleepSample[]
+  sleepArr: RawSleepSample[],
+  flightsArr: { date: string; value: number }[] = [],
+  workouts: WorkoutSample[] = []
 ): DailyDataPoint[] {
   const map = new Map<string, DailyDataPoint>();
 
@@ -56,13 +60,24 @@ export function buildDailyPoints(
   });
   rhrSums.forEach((v, date) => { ensure(date).restingHR = v.sum / v.count; });
 
+  flightsArr.forEach(({ date, value }) => { const pt = ensure(date); pt.flights = (pt.flights ?? 0) + value; });
+  workouts.forEach(w => { const pt = ensure(localDateKey(new Date(w.startDate))); pt.workouts = (pt.workouts ?? 0) + 1; });
+
   buildSleepNights(sleepArr).forEach((night, date) => {
     const pt = ensure(date);
+    // Too short to be a night: a nap on a day with no night recorded
+    if (night.hours < MIN_NIGHT_HOURS) {
+      pt.napHours = night.hours + night.napHours;
+      return;
+    }
     pt.sleepHours = night.hours;
-    pt.deepRemHours = night.deepRemHours;
+    pt.napHours = night.napHours > 0 ? night.napHours : undefined;
+    pt.bedtimeMinutes = night.bedtimeMinutes;
+    pt.wakeMinutes = night.wakeMinutes;
+    pt.awakeMinutes = night.awakeMinutes;
   });
 
-  return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
+  return withSleepScores(Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date)));
 }
 
 // ─── Filter to date range ─────────────────────────────────────────────────────
@@ -75,90 +90,6 @@ export function filterToRange(
   const startStr = localDateKey(start);
   const endStr = localDateKey(end);
   return points.filter(p => p.date >= startStr && p.date <= endStr);
-}
-
-// ─── Trend buckets ────────────────────────────────────────────────────────────
-
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/**
- * Sleep score (0-100) from Apple Health sleep data.
- * Apple provides sleep stages but no score, so we derive one:
- *  - 70 pts duration: full marks at 8h, proportional below.
- *  - 30 pts quality: deep + REM share of sleep, full marks at 35%+
- *    (typical healthy range). Falls back to duration when the device
- *    didn't record stages.
- */
-export function sleepScoreFor(hours: number, deepRemHours?: number): number {
-  if (hours <= 0) return 0;
-  const durationPart = Math.min(hours / 8, 1) * 70;
-  const qualityPart = deepRemHours != null && deepRemHours > 0
-    ? Math.min((deepRemHours / hours) / 0.35, 1) * 30
-    : Math.min(hours / 8, 1) * 30;
-  return Math.round(durationPart + qualityPart);
-}
-
-function bucketAvg(pts: DailyDataPoint[], label: string, date: string): TrendBucket {
-  if (pts.length === 0) return { label, date, steps: 0, calories: 0, exerciseMinutes: 0, sleepHours: 0, sleepScore: 0 };
-  const sleepPts = pts.filter(p => p.sleepHours != null && (p.sleepHours ?? 0) > 0);
-  return {
-    label,
-    date,
-    steps: Math.round(pts.reduce((s, p) => s + p.steps, 0) / pts.length),
-    calories: Math.round(pts.reduce((s, p) => s + p.activeCalories, 0) / pts.length),
-    exerciseMinutes: Math.round(pts.reduce((s, p) => s + p.exerciseMinutes, 0) / pts.length),
-    sleepHours: sleepPts.length > 0
-      ? parseFloat((sleepPts.reduce((s, p) => s + (p.sleepHours ?? 0), 0) / sleepPts.length).toFixed(1))
-      : 0,
-    sleepScore: sleepPts.length > 0
-      ? Math.round(sleepPts.reduce((s, p) => s + sleepScoreFor(p.sleepHours ?? 0, p.deepRemHours), 0) / sleepPts.length)
-      : 0,
-  };
-}
-
-export function calculateTrendBuckets(
-  points: DailyDataPoint[],
-  period: RecapPeriod
-): TrendBucket[] {
-  if (period === 'week') {
-    // 7 daily buckets
-    const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date));
-    const last7 = sorted.slice(-7);
-    return last7.map(p => {
-      const d = new Date(p.date + 'T00:00:00');
-      return bucketAvg([p], DAY_NAMES[d.getDay()], p.date);
-    });
-  }
-
-  if (period === 'month') {
-    // 6 buckets of ~5 days each
-    const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date));
-    const last30 = sorted.slice(-30);
-    const buckets: TrendBucket[] = [];
-    const chunkSize = 5;
-    for (let i = 0; i < 6; i++) {
-      const chunk = last30.slice(i * chunkSize, (i + 1) * chunkSize);
-      if (chunk.length === 0) continue;
-      const d = new Date(chunk[0].date + 'T00:00:00');
-      const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      buckets.push(bucketAvg(chunk, label, chunk[0].date));
-    }
-    return buckets;
-  }
-
-  // year — 12 monthly buckets
-  const byMonth = new Map<number, DailyDataPoint[]>();
-  for (let m = 0; m < 12; m++) byMonth.set(m, []);
-  points.forEach(p => {
-    const m = new Date(p.date + 'T00:00:00').getMonth();
-    byMonth.get(m)!.push(p);
-  });
-  return Array.from({ length: 12 }, (_, i) => {
-    const pts = byMonth.get(i) ?? [];
-    const date = pts[0]?.date ?? `${new Date().getFullYear()}-${String(i + 1).padStart(2, '0')}-01`;
-    return bucketAvg(pts, MONTH_NAMES[i], date);
-  });
 }
 
 // ─── Insights ─────────────────────────────────────────────────────────────────
@@ -263,7 +194,6 @@ export function calculatePeriodSummary(
   prevWorkouts: WorkoutSample[],
   period: RecapPeriod,
   range: DateRange,
-  vo2Max?: number,
   totalFlights = 0
 ): PeriodSummary {
   const totalSteps = Math.round(points.reduce((s, p) => s + p.steps, 0));
@@ -316,7 +246,6 @@ export function calculatePeriodSummary(
     ? parseFloat((((workouts.length - prevWorkouts.length) / prevWorkouts.length) * 100).toFixed(1))
     : null;
 
-  const trendBuckets = calculateTrendBuckets(points, period);
   const insights = generateInsights(points, workouts, period, { stepsChangePercent, longestStreak });
 
   return {
@@ -334,13 +263,11 @@ export function calculatePeriodSummary(
     totalFlights: Math.round(totalFlights),
     avgSleepHours: avgSleep,
     sleepScore: sleepPts.length > 0
-      ? Math.round(sleepPts.reduce((sc, p) => sc + sleepScoreFor(p.sleepHours ?? 0, p.deepRemHours), 0) / sleepPts.length)
+      ? Math.round(sleepPts.reduce((sum, p) => sum + (p.sleepScore ?? 0), 0) / sleepPts.length)
       : null,
     avgRestingHR: avgRHR,
-    vo2Max: vo2Max ?? null,
     bestStepDay: bestPt ? { date: bestPt.date, steps: Math.round(bestPt.steps) } : null,
     longestWorkout,
-    trendBuckets,
     insights,
     stepsChangePercent,
     caloriesChangePercent,

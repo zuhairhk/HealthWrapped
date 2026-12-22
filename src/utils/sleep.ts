@@ -7,11 +7,25 @@ export interface RawSleepSample {
   source?: string;
 }
 
+export type SleepStage = 'awake' | 'rem' | 'core' | 'deep' | 'asleep';
+
+export interface SleepSegment {
+  stage: SleepStage;
+  start: string;
+  end: string;
+}
+
+// Everything except napHours describes the main sleep, so an afternoon nap
+// never changes the bedtime, wake time or score of the night before it.
 export interface SleepNight {
   hours: number;
+  napHours: number;
   deepRemHours?: number;
   bedtimeMinutes?: number; // first asleep sample, minutes from local midnight; evening times are negative (10:50pm = -70)
   wakeMinutes?: number;    // last asleep sample end, minutes from local midnight
+  awakeMinutes?: number;   // undefined when the device doesn't record wake-ups
+  wokeAt: string;
+  segments: SleepSegment[];
 }
 
 function clockMinutes(d: Date, eveningNegative: boolean): number {
@@ -22,8 +36,13 @@ function clockMinutes(d: Date, eveningNegative: boolean): number {
 // HKCategoryValueSleepAnalysis: 1 = asleepUnspecified, 3 = asleepCore,
 // 4 = asleepDeep, 5 = asleepREM
 const ASLEEP_UNSPECIFIED = 1;
+const AWAKE = 2;
 const ASLEEP_VALUES = [ASLEEP_UNSPECIFIED, 3, 4, 5];
 const DEEP_REM_VALUES = [4, 5];
+const STAGE_NAMES: Record<number, SleepStage> = { 1: 'asleep', 2: 'awake', 3: 'core', 4: 'deep', 5: 'rem' };
+
+// Asleep samples further apart than this are separate sleeps
+const SESSION_GAP_MS = 3 * 3600000;
 
 // Sleep starting at 6pm or later belongs to the next day, so one night stays
 // on a single date: the morning you woke up.
@@ -54,6 +73,46 @@ function coveredHours(samples: RawSleepSample[]): number {
   return total / 3600000;
 }
 
+const startMs = (x: RawSleepSample) => new Date(x.start).getTime();
+const endMs = (x: RawSleepSample) => new Date(x.end).getTime();
+
+function splitSessions(asleep: RawSleepSample[]): RawSleepSample[][] {
+  const sorted = [...asleep].sort((a, b) => startMs(a) - startMs(b));
+  const sessions: RawSleepSample[][] = [];
+  let lastEnd = -Infinity;
+  sorted.forEach(sample => {
+    if (sessions.length === 0 || startMs(sample) - lastEnd > SESSION_GAP_MS) sessions.push([]);
+    sessions[sessions.length - 1].push(sample);
+    lastEnd = Math.max(lastEnd, endMs(sample));
+  });
+  return sessions;
+}
+
+function buildNight(samples: RawSleepSample[]): SleepNight {
+  const asleep = samples.filter(x => ASLEEP_VALUES.includes(x.value));
+  const sessions = splitSessions(asleep).map(session => ({ session, hours: coveredHours(session) }));
+  const main = sessions.reduce((best, x) => (x.hours > best.hours ? x : best));
+  const start = Math.min(...main.session.map(startMs));
+  const end = Math.max(...main.session.map(endMs));
+
+  const awake = samples.filter(x => x.value === AWAKE && startMs(x) >= start && endMs(x) <= end);
+  const recordsAwake = awake.length > 0 || main.session.some(x => x.value !== ASLEEP_UNSPECIFIED);
+  const deepRem = main.session.filter(x => DEEP_REM_VALUES.includes(x.value));
+
+  return {
+    hours: main.hours,
+    napHours: sessions.reduce((sum, x) => sum + x.hours, 0) - main.hours,
+    deepRemHours: deepRem.length > 0 ? coveredHours(deepRem) : undefined,
+    bedtimeMinutes: clockMinutes(new Date(start), true),
+    wakeMinutes: clockMinutes(new Date(end), false),
+    awakeMinutes: recordsAwake ? Math.round(coveredHours(awake) * 60) : undefined,
+    wokeAt: new Date(end).toISOString(),
+    segments: [...main.session, ...awake]
+      .sort((a, b) => startMs(a) - startMs(b))
+      .map(x => ({ stage: STAGE_NAMES[x.value], start: x.start, end: x.end })),
+  };
+}
+
 /**
  * One SleepNight per date. A Watch and an Oura ring both record the same
  * night, so adding them together would double it. Each night uses a single
@@ -62,14 +121,14 @@ function coveredHours(samples: RawSleepSample[]): number {
 export function buildSleepNights(samples: RawSleepSample[]): Map<string, SleepNight> {
   const grouped = new Map<string, Map<string, RawSleepSample[]>>();
   samples
-    .filter(s => ASLEEP_VALUES.includes(s.value))
-    .forEach(s => {
-      const night = sleepNightKey(new Date(s.start));
-      const source = s.source ?? 'unknown';
+    .filter(x => x.value === AWAKE || ASLEEP_VALUES.includes(x.value))
+    .forEach(x => {
+      const night = sleepNightKey(new Date(x.start));
+      const source = x.source ?? 'unknown';
       if (!grouped.has(night)) grouped.set(night, new Map());
       const bySource = grouped.get(night)!;
       if (!bySource.has(source)) bySource.set(source, []);
-      bySource.get(source)!.push(s);
+      bySource.get(source)!.push(x);
     });
 
   const nights = new Map<string, SleepNight>();
@@ -77,22 +136,16 @@ export function buildSleepNights(samples: RawSleepSample[]): Map<string, SleepNi
     let best: SleepNight | undefined;
     let bestHasStages = false;
     bySource.forEach(sourceSamples => {
-      const deepRem = sourceSamples.filter(s => DEEP_REM_VALUES.includes(s.value));
-      const hasStages = sourceSamples.some(s => s.value !== ASLEEP_UNSPECIFIED);
-      const hours = coveredHours(sourceSamples);
+      const asleep = sourceSamples.filter(x => ASLEEP_VALUES.includes(x.value));
+      if (asleep.length === 0) return;
+      const hasStages = asleep.some(x => x.value !== ASLEEP_UNSPECIFIED);
+      const candidate = buildNight(sourceSamples);
       if (
         !best ||
         (hasStages && !bestHasStages) ||
-        (hasStages === bestHasStages && hours > best.hours)
+        (hasStages === bestHasStages && candidate.hours > best.hours)
       ) {
-        const starts = sourceSamples.map(x => new Date(x.start).getTime());
-        const ends = sourceSamples.map(x => new Date(x.end).getTime());
-        best = {
-          hours,
-          deepRemHours: deepRem.length > 0 ? coveredHours(deepRem) : undefined,
-          bedtimeMinutes: clockMinutes(new Date(Math.min(...starts)), true),
-          wakeMinutes: clockMinutes(new Date(Math.max(...ends)), false),
-        };
+        best = candidate;
         bestHasStages = hasStages;
       }
     });
