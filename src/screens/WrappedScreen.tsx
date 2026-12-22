@@ -15,7 +15,7 @@ import Share from 'react-native-share';
 import { useHealthData } from '../hooks/useHealthData';
 import { YearlySummary } from '../types/health';
 import { colors, s } from '../utils/theme';
-import { formatNumber, formatDistance, monthName } from '../utils/summaryCalculations';
+import { formatNumber, formatDistance, formatClockMinutes, monthName } from '../utils/summaryCalculations';
 import { defaultWrappedYear } from '../utils/dateRanges';
 import { parseLocalDate } from '../utils/localDate';
 import { Icon } from '../components/Icon';
@@ -124,6 +124,18 @@ function buildSlides(summary: YearlySummary): Slide[] {
       value: `${summary.shortestSleep.value} hrs`,
       detail: `${new Date(summary.shortestSleep.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}. And you still showed up.`,
       icon: 'cafe-outline',
+    }] : []),
+    ...(summary.avgBedtimeMinutes != null ? [{
+      eyebrow: 'AVERAGE BEDTIME',
+      value: formatClockMinutes(summary.avgBedtimeMinutes),
+      detail: summary.avgBedtimeMinutes <= -60 ? 'Early to bed. Respect.' : summary.avgBedtimeMinutes <= 30 ? 'Right around midnight' : 'Night owl energy',
+      icon: 'moon',
+    }] : []),
+    ...(summary.avgWakeMinutes != null ? [{
+      eyebrow: 'AVERAGE WAKE TIME',
+      value: formatClockMinutes(summary.avgWakeMinutes),
+      detail: summary.avgWakeMinutes <= 6 * 60 ? 'Up before the sun' : summary.avgWakeMinutes <= 8 * 60 ? 'Rise and grind' : 'Slow mornings',
+      icon: 'sunny-outline',
     }] : []),
     ...(summary.maxHeartRate ? [{
       eyebrow: 'PEAK HEART RATE',

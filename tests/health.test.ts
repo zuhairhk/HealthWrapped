@@ -4,7 +4,7 @@ import { defaultWrappedYear, getDateRangeForPeriod, getPreviousDateRange } from 
 import { localDateKey, parseLocalDate } from '../src/utils/localDate';
 import { buildDailyPoints, filterToRange } from '../src/utils/periodSummary';
 import { buildSleepNights, RawSleepSample, sleepNightKey } from '../src/utils/sleep';
-import { buildYearlySummaryFromRaw, isYearlySummaryFresh } from '../src/utils/summaryCalculations';
+import { buildYearlySummaryFromRaw, formatClockMinutes, isYearlySummaryFresh } from '../src/utils/summaryCalculations';
 import { dedupeWorkouts } from '../src/utils/workouts';
 import { WorkoutSample } from '../src/types/health';
 
@@ -202,4 +202,21 @@ test('a summary saved after its year ended never expires', () => {
 test('a summary saved on Dec 31 still expires', () => {
   const cachedAt = new Date(2026, 11, 31, 20, 0).getTime();
   assert.equal(isYearlySummaryFresh(2026, cachedAt, new Date(2027, 0, 15).getTime()), false);
+});
+
+test('average bed and wake times straddle midnight correctly', () => {
+  const raw = {
+    steps: [], distance: [], calories: [], heartRate: [], restingHR: [], workouts: [],
+    sleep: [
+      nap(new Date(2026, 2, 1, 22, 30), 7),  // 10:30 PM -> 5:30 AM
+      nap(new Date(2026, 2, 2, 23, 10), 6),  // 11:10 PM -> 5:10 AM
+      nap(new Date(2026, 2, 4, 0, 20), 5.5), // 12:20 AM -> 5:50 AM
+    ],
+  };
+  const summary = buildYearlySummaryFromRaw(2026, raw as any);
+  assert.equal(summary.avgBedtimeMinutes, Math.round((-90 + -50 + 20) / 3));
+  assert.equal(summary.avgWakeMinutes, Math.round((330 + 310 + 350) / 3));
+  assert.equal(formatClockMinutes(-70), '10:50 PM');
+  assert.equal(formatClockMinutes(325), '5:25 AM');
+  assert.equal(formatClockMinutes(0), '12:00 AM');
 });

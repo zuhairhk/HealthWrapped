@@ -165,6 +165,15 @@ export function buildYearlySummaryFromRaw(year: number, raw: RawData): YearlySum
     ? fullNights.reduce((worst, d) => (d.sleepHours ?? 0) < (worst.sleepHours ?? 0) ? d : worst, fullNights[0])
     : null;
 
+  // Typical bed and wake times, from full nights only
+  const timedNights = [...sleepNights.values()].filter(n => n.hours >= 1.5 && n.bedtimeMinutes != null && n.wakeMinutes != null);
+  const avgBedtimeMinutes = timedNights.length > 0
+    ? Math.round(timedNights.reduce((sum, n) => sum + (n.bedtimeMinutes ?? 0), 0) / timedNights.length)
+    : undefined;
+  const avgWakeMinutes = timedNights.length > 0
+    ? Math.round(timedNights.reduce((sum, n) => sum + (n.wakeMinutes ?? 0), 0) / timedNights.length)
+    : undefined;
+
   // Fastest running pace — runs of at least 1 km so short fragments don't count
   const runs = workouts.filter(w => w.type === 'Running' && (w.distance ?? 0) >= 1 && w.duration > 0);
   const fastestRun = runs.length > 0
@@ -193,6 +202,8 @@ export function buildYearlySummaryFromRaw(year: number, raw: RawData): YearlySum
     shortestSleep: shortestSleepDay
       ? { date: shortestSleepDay.date, value: parseFloat((shortestSleepDay.sleepHours ?? 0).toFixed(1)) }
       : undefined,
+    avgBedtimeMinutes,
+    avgWakeMinutes,
     maxHeartRate: raw.maxHeartRate ? Math.round(raw.maxHeartRate) : undefined,
     fastestPace: fastestRun
       ? { minPerKm: fastestRun.duration / (fastestRun.distance ?? 1), date: fastestRun.startDate }
@@ -216,6 +227,14 @@ export function formatNumber(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
   return n.toString();
+}
+
+// Minutes from local midnight (negative = evening before) to "10:50 PM"
+export function formatClockMinutes(minutes: number): string {
+  const m = ((Math.round(minutes) % 1440) + 1440) % 1440;
+  const h24 = Math.floor(m / 60);
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m % 60).padStart(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}`;
 }
 
 export function formatDistance(km: number): string {

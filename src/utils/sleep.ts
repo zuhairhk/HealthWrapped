@@ -10,6 +10,13 @@ export interface RawSleepSample {
 export interface SleepNight {
   hours: number;
   deepRemHours?: number;
+  bedtimeMinutes?: number; // first asleep sample, minutes from local midnight; evening times are negative (10:50pm = -70)
+  wakeMinutes?: number;    // last asleep sample end, minutes from local midnight
+}
+
+function clockMinutes(d: Date, eveningNegative: boolean): number {
+  const m = d.getHours() * 60 + d.getMinutes();
+  return eveningNegative && m >= 12 * 60 ? m - 24 * 60 : m;
 }
 
 // HKCategoryValueSleepAnalysis: 1 = asleepUnspecified, 3 = asleepCore,
@@ -78,7 +85,14 @@ export function buildSleepNights(samples: RawSleepSample[]): Map<string, SleepNi
         (hasStages && !bestHasStages) ||
         (hasStages === bestHasStages && hours > best.hours)
       ) {
-        best = { hours, deepRemHours: deepRem.length > 0 ? coveredHours(deepRem) : undefined };
+        const starts = sourceSamples.map(x => new Date(x.start).getTime());
+        const ends = sourceSamples.map(x => new Date(x.end).getTime());
+        best = {
+          hours,
+          deepRemHours: deepRem.length > 0 ? coveredHours(deepRem) : undefined,
+          bedtimeMinutes: clockMinutes(new Date(Math.min(...starts)), true),
+          wakeMinutes: clockMinutes(new Date(Math.max(...ends)), false),
+        };
         bestHasStages = hasStages;
       }
     });

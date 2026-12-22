@@ -9,6 +9,7 @@
 import { Platform } from 'react-native';
 import { HealthPermissionStatus, WorkoutSample, YearlySummary } from '../types/health';
 import { generateMockWorkouts, generateMockYearlySummary } from '../data/mockData';
+import { generateShowcaseYearlySummary } from '../data/showcaseData';
 import { buildYearlySummaryFromRaw } from '../utils/summaryCalculations';
 import { localDateKey } from '../utils/localDate';
 import { RawSleepSample } from '../utils/sleep';
@@ -26,7 +27,11 @@ export interface DailyDataResult {
   flights: { date: string; value: number }[];
 }
 
-export const IS_MOCK_MODE = Platform.OS !== 'ios';
+// Fixed demo year for screen recordings. Inlined at bundle time, so it is only
+// on in a build made with EXPO_PUBLIC_TEMPO_SHOWCASE=1. Never set it for EAS/App Store builds.
+export const SHOWCASE_MODE = process.env.EXPO_PUBLIC_TEMPO_SHOWCASE === '1';
+
+export const IS_MOCK_MODE = Platform.OS !== 'ios' || SHOWCASE_MODE;
 
 let HK: any = null;
 function getHK() {
@@ -308,7 +313,7 @@ export async function hasAnyHealthData(): Promise<boolean> {
 export async function fetchYearlySummary(year: number): Promise<YearlySummary> {
   if (IS_MOCK_MODE) {
     await new Promise(r => setTimeout(r, 400));
-    return generateMockYearlySummary(year);
+    return SHOWCASE_MODE ? generateShowcaseYearlySummary(year) : generateMockYearlySummary(year);
   }
   const hk = getHK();
   if (!hk) return generateMockYearlySummary(year);

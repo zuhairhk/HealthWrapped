@@ -67,6 +67,8 @@ export interface YearlySummary {
   worstStepDay: DayRecord;
   longestSleep?: DayRecord;   // value = hours
   shortestSleep?: DayRecord;  // value = hours
+  avgBedtimeMinutes?: number; // from local midnight, evening negative (10:50pm = -70)
+  avgWakeMinutes?: number;    // from local midnight
   maxHeartRate?: number;      // peak bpm recorded this year
   fastestPace?: { minPerKm: number; date: string }; // best running pace
   longestWorkout: WorkoutSample | null;
