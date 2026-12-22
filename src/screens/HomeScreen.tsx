@@ -10,37 +10,47 @@ import {
   View,
 } from 'react-native';
 import { RecapPeriod, StepGoals } from '../types/health';
+import { useDailyHistory } from '../hooks/DailyHistoryProvider';
+import { useLastNight } from '../hooks/useLastNight';
 import { useRecapData } from '../hooks/useRecapData';
 import { getSettings, DEFAULT_STEP_GOALS } from '../utils/storage';
 import { colors, s } from '../utils/theme';
-import { formatNumber, formatDistance } from '../utils/summaryCalculations';
-import { PeriodHeader } from '../components/PeriodHeader';
+import { parseLocalDate } from '../utils/localDate';
+import { scoreLabel } from '../utils/sleepScore';
+import { formatNumber } from '../utils/summaryCalculations';
+import { AdviceCard } from '../components/AdviceCard';
+import { HabitCheckIn } from '../components/HabitCheckIn';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { SleepScoreCard } from '../components/SleepScoreCard';
+import { StreakCard } from '../components/StreakCard';
+import { TodayStepsCard } from '../components/TodayStepsCard';
 import { RecapSegmentedControl } from '../components/RecapSegmentedControl';
 import { HeroRecapCard } from '../components/HeroRecapCard';
 import { MetricTile } from '../components/MetricTile';
-import { MiniTrendCard } from '../components/MiniTrendCard';
 import { InsightCard } from '../components/InsightCard';
 import { HighlightCarousel } from '../components/HighlightCarousel';
 import { Icon } from '../components/Icon';
 
-type TrendMetric = 'steps' | 'calories' | 'exercise' | 'sleep' | 'sleepScore';
-
 interface Props {
+  onOpenSettings: () => void;
   onOpenWrapped: () => void;
+  onOpenSleep: () => void;
+  settingsVersion: number; // bumps when Settings closes, so edited goals show
 }
 
-export function HomeScreen({ onOpenWrapped }: Props) {
+export function HomeScreen({ onOpenSettings, onOpenWrapped, onOpenSleep, settingsVersion }: Props) {
   const [period, setPeriod] = useState<RecapPeriod>('week');
   const [year, setYear] = useState(new Date().getFullYear());
-  const [trendMetric, setTrendMetric] = useState<TrendMetric>('steps');
   const [showInsights, setShowInsights] = useState(false);
   const [stepGoals, setStepGoals] = useState<StepGoals>(DEFAULT_STEP_GOALS);
 
-  useEffect(() => {
-    getSettings().then(s => setStepGoals(s.stepGoals));
-  }, []);
+  const { points, today, loading, refreshing, error, refresh } = useDailyHistory();
+  const { date, night, recovery, advice } = useLastNight();
+  const periodSummary = useRecapData(period, year);
 
-  const { periodSummary, loading, refreshing, error, refresh } = useRecapData(period, year);
+  useEffect(() => {
+    getSettings().then(st => setStepGoals(st.stepGoals));
+  }, [settingsVersion]);
 
   if (loading) {
     return (
@@ -51,17 +61,18 @@ export function HomeScreen({ onOpenWrapped }: Props) {
     );
   }
 
-  if (error || !periodSummary) {
+  if (error && points.length === 0) {
     return (
       <View style={styles.center}>
-        <Text style={styles.errorText}>{error ?? 'No data available'}</Text>
+        <Text style={styles.errorText}>{error}</Text>
         <TouchableOpacity onPress={refresh} style={styles.retryBtn}>
-          <Text style={styles.retryText}>Retry</Text>
+          <Text style={styles.retryText}>Try again</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
+  const currentYear = new Date().getFullYear();
   const {
     totalSteps,
     avgDailySteps,
@@ -73,7 +84,6 @@ export function HomeScreen({ onOpenWrapped }: Props) {
     sleepScore,
     avgRestingHR,
     totalFlights,
-    trendBuckets,
     insights,
     stepsChangePercent,
     caloriesChangePercent,
@@ -95,14 +105,41 @@ export function HomeScreen({ onOpenWrapped }: Props) {
         />
       }
     >
-      <PeriodHeader
-        summary={periodSummary}
-        period={period}
-        year={year}
-        onYearChange={setYear}
+      <ScreenHeader
+        title="Today"
+        subtitle={parseLocalDate(today).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+        onOpenSettings={onOpenSettings}
         onOpenWrapped={onOpenWrapped}
       />
 
+      <SleepScoreCard night={night} recovery={recovery} onPress={onOpenSleep} />
+      <AdviceCard advice={advice} />
+      <HabitCheckIn date={date} />
+      <StreakCard dailyStepGoal={Math.round(stepGoals.year / 365)} />
+      <TodayStepsCard />
+
+      <View style={styles.recapHeader}>
+        <View style={styles.recapText}>
+          <Text style={styles.recapTitle}>{periodSummary.label}</Text>
+          <Text style={styles.recapRange}>{periodSummary.dateRangeLabel}</Text>
+        </View>
+        {period === 'year' && (
+          <View style={styles.years}>
+            <TouchableOpacity onPress={() => setYear(year - 1)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Previous year">
+              <Icon name="chevron-back" size={20} color={colors.text} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setYear(year + 1)}
+              disabled={year >= currentYear}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Next year"
+            >
+              <Icon name="chevron-forward" size={20} color={year >= currentYear ? colors.faint : colors.text} />
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
       <RecapSegmentedControl period={period} onChange={setPeriod} />
 
       <HeroRecapCard summary={periodSummary} stepGoal={stepGoals[period]} />
@@ -158,7 +195,7 @@ export function HomeScreen({ onOpenWrapped }: Props) {
           icon="bed-outline"
           value={sleepScore != null ? String(sleepScore) : ''}
           unit={sleepScore != null ? '/ 100' : undefined}
-          contextLine={sleepScore != null ? (sleepScore >= 85 ? 'Excellent' : sleepScore >= 70 ? 'Good' : 'Needs work') : undefined}
+          contextLine={sleepScore != null ? scoreLabel(sleepScore) : undefined}
           available={sleepScore != null}
         />
       </View>
@@ -179,14 +216,6 @@ export function HomeScreen({ onOpenWrapped }: Props) {
           available={totalFlights > 0}
         />
       </View>
-      {/* Trend chart */}
-      {trendBuckets.length > 0 && (
-        <MiniTrendCard
-          buckets={trendBuckets}
-          metric={trendMetric}
-          onMetricChange={setTrendMetric}
-        />
-      )}
 
       {/* Insights entry */}
       {insights.length > 0 && (
@@ -250,9 +279,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
   },
-  scroll: {
-    paddingTop: s.sm,
-  },
+  scroll: {},
   center: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -280,7 +307,7 @@ const styles = StyleSheet.create({
     marginTop: s.sm,
   },
   retryText: {
-    color: colors.text,
+    color: colors.textOnDark,
     fontWeight: '600',
     fontSize: 15,
   },
@@ -290,22 +317,17 @@ const styles = StyleSheet.create({
     marginHorizontal: s.md,
     marginBottom: s.sm,
   },
-  singleTileRow: {
-    // only one real tile, spacer fills other half
+  recapHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: s.md,
+    paddingTop: s.lg,
+    paddingBottom: 12,
   },
-  tileSpacer: {
-    flex: 1,
-  },
-  sectionLabel: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginHorizontal: s.md,
-    marginTop: s.sm,
-    marginBottom: s.sm,
-  },
+  recapText: { flex: 1 },
+  recapTitle: { color: colors.text, fontSize: 20, fontWeight: '900', letterSpacing: -0.3 },
+  recapRange: { color: colors.muted, fontSize: 13, marginTop: 2 },
+  years: { flexDirection: 'row', gap: s.md },
   insightsEntry: {
     flexDirection: 'row',
     alignItems: 'center',

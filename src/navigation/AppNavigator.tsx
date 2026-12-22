@@ -1,25 +1,31 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { TrendsScreen } from '../screens/TrendsScreen';
+import { SleepScreen } from '../screens/SleepScreen';
+import { TrendDetailScreen } from '../screens/TrendDetailScreen';
 import { WorkoutsScreen } from '../screens/WorkoutsScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { WrappedScreen } from '../screens/WrappedScreen';
 import { NoHealthDataScreen } from '../screens/NoHealthDataScreen';
+import { DailyHistoryProvider } from '../hooks/DailyHistoryProvider';
+import { DailyLogProvider } from '../hooks/DailyLogProvider';
 import { useHealthDataCheck } from '../hooks/useHealthDataCheck';
+import { useReminders } from '../hooks/useReminders';
 import { getSettings, saveSettings } from '../utils/storage';
-import { colors } from '../utils/theme';
+import { colors, s } from '../utils/theme';
+import { TrendMetric, TrendRange } from '../utils/trends';
 import { Icon } from '../components/Icon';
 
-type Tab = 'home' | 'trends' | 'workouts' | 'settings';
+type Tab = 'home' | 'trends' | 'sleep';
+type Sheet = 'settings' | 'workouts' | 'wrapped' | null;
 
 const TABS: { key: Tab; label: string; icon: string; iconActive: string }[] = [
-  { key: 'home',     label: 'Home',     icon: 'home-outline',        iconActive: 'home' },
-  { key: 'trends',   label: 'Trends',   icon: 'stats-chart-outline', iconActive: 'stats-chart' },
-  { key: 'workouts', label: 'Workouts', icon: 'barbell-outline',     iconActive: 'barbell' },
-  { key: 'settings', label: 'Settings', icon: 'settings-outline',    iconActive: 'settings' },
+  { key: 'home',   label: 'Home',   icon: 'home-outline',        iconActive: 'home' },
+  { key: 'trends', label: 'Trends', icon: 'trending-up-outline', iconActive: 'trending-up' },
+  { key: 'sleep',  label: 'Sleep',  icon: 'moon-outline',        iconActive: 'moon' },
 ];
 
 function TabBar({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
@@ -34,6 +40,8 @@ function TabBar({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
             style={styles.tab}
             onPress={() => setTab(t.key)}
             activeOpacity={0.7}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
           >
             <Icon
               name={active ? t.iconActive : t.icon}
@@ -50,9 +58,81 @@ function TabBar({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
   );
 }
 
-function MainApp({ onResetOnboarding }: { onResetOnboarding: () => void }) {
+function SheetPage({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <TouchableOpacity onPress={onClose} style={styles.back} hitSlop={8} accessibilityRole="button">
+        <Icon name="chevron-down" size={20} color={colors.text} />
+        <Text style={styles.backText}>Close</Text>
+      </TouchableOpacity>
+      <View style={styles.screen}>{children}</View>
+    </View>
+  );
+}
+
+function Tabs({ onResetOnboarding }: { onResetOnboarding: () => void }) {
   const [tab, setTab] = useState<Tab>('home');
-  const [showWrapped, setShowWrapped] = useState(false);
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [settingsVersion, setSettingsVersion] = useState(0);
+  const [trend, setTrend] = useState<{ metric: TrendMetric; range: TrendRange } | null>(null);
+
+  const openFromReminder = useCallback((next: Tab) => {
+    setSheet(null);
+    setTrend(null);
+    setTab(next);
+  }, []);
+  useReminders(openFromReminder);
+
+  const close = () => {
+    if (sheet === 'settings') setSettingsVersion(v => v + 1);
+    setSheet(null);
+  };
+  const openSettings = () => setSheet('settings');
+  const openWrapped = () => setSheet('wrapped');
+  const openTrend = (metric: TrendMetric, range: TrendRange) => setTrend({ metric, range });
+
+  const renderScreen = () => {
+    switch (tab) {
+      case 'home':
+        return <HomeScreen onOpenSettings={openSettings} onOpenWrapped={openWrapped} onOpenSleep={() => setTab('sleep')} settingsVersion={settingsVersion} />;
+      case 'trends':
+        return (
+          <TrendsScreen
+            onOpenSettings={openSettings}
+            onOpenWrapped={openWrapped}
+            onOpenWorkouts={() => setSheet('workouts')}
+            onOpenTrend={openTrend}
+          />
+        );
+      case 'sleep':
+        return <SleepScreen onOpenSettings={openSettings} onOpenTrend={openTrend} />;
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      <SafeAreaView style={styles.topSafe} edges={['top']} />
+      <View style={styles.screen}>{renderScreen()}</View>
+      <TabBar tab={tab} setTab={setTab} />
+
+      <Modal visible={sheet === 'wrapped'} animationType="slide" onRequestClose={close}>
+        <WrappedScreen onClose={close} />
+      </Modal>
+      <Modal visible={sheet === 'workouts'} animationType="slide" onRequestClose={close}>
+        <SheetPage onClose={close}><WorkoutsScreen /></SheetPage>
+      </Modal>
+      <Modal visible={sheet === 'settings'} animationType="slide" onRequestClose={close}>
+        <SheetPage onClose={close}><SettingsScreen onResetOnboarding={onResetOnboarding} /></SheetPage>
+      </Modal>
+
+      {/* Not a Modal: those decide their own orientation, and this one turns to landscape */}
+      {trend && <TrendDetailScreen metric={trend.metric} initialRange={trend.range} onClose={() => setTrend(null)} />}
+    </View>
+  );
+}
+
+function MainApp({ onResetOnboarding }: { onResetOnboarding: () => void }) {
   const { status, rechecking, check, continueAnyway } = useHealthDataCheck();
 
   if (status === 'checking') {
@@ -75,24 +155,12 @@ function MainApp({ onResetOnboarding }: { onResetOnboarding: () => void }) {
     );
   }
 
-  const renderScreen = () => {
-    switch (tab) {
-      case 'home':     return <HomeScreen onOpenWrapped={() => setShowWrapped(true)} />;
-      case 'trends':   return <TrendsScreen />;
-      case 'workouts': return <WorkoutsScreen />;
-      case 'settings': return <SettingsScreen onResetOnboarding={onResetOnboarding} />;
-    }
-  };
-
   return (
-    <View style={styles.container}>
-      <SafeAreaView style={styles.topSafe} edges={['top']} />
-      <View style={styles.screen}>{renderScreen()}</View>
-      <TabBar tab={tab} setTab={setTab} />
-      <Modal visible={showWrapped} animationType="slide" statusBarTranslucent>
-        <WrappedScreen onClose={() => setShowWrapped(false)} />
-      </Modal>
-    </View>
+    <DailyHistoryProvider>
+      <DailyLogProvider>
+        <Tabs onResetOnboarding={onResetOnboarding} />
+      </DailyLogProvider>
+    </DailyHistoryProvider>
   );
 }
 
@@ -127,6 +195,8 @@ const styles = StyleSheet.create({
   center:     { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   topSafe:    { backgroundColor: colors.bg },
   screen:     { flex: 1 },
+  back:       { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: s.md, paddingVertical: 12 },
+  backText:   { color: colors.text, fontSize: 16, fontWeight: '600' },
   tabBar: {
     flexDirection: 'row',
     backgroundColor: colors.card,

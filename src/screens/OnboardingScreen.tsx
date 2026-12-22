@@ -125,7 +125,7 @@ export function OnboardingScreen({ onComplete }: Props) {
         />
         <View style={styles.cardCluster}>
           <FloatCard icon="footsteps-outline" rotate="-7deg" anim={heroAnim} delayOffset={0} />
-          <FloatCard icon="heart-outline" rotate="4deg" anim={heroAnim} delayOffset={20} />
+          <FloatCard icon="moon-outline" rotate="4deg" anim={heroAnim} delayOffset={20} />
           <FloatCard icon="flame-outline" rotate="-3deg" anim={heroAnim} delayOffset={40} />
         </View>
         <Animated.View style={[styles.wordmarkPill, { opacity: heroAnim }]}>
@@ -145,7 +145,7 @@ export function OnboardingScreen({ onComplete }: Props) {
           }}
         >
           <Text style={styles.headline}>
-            Your health{'\n'}summarized
+            Sleep sets the{'\n'}tempo of your life
           </Text>
         </Animated.View>
 

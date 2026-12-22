@@ -19,7 +19,8 @@ import { formatNumber, formatDistance, formatClockMinutes, monthName } from '../
 import { defaultWrappedYear } from '../utils/dateRanges';
 import { parseLocalDate } from '../utils/localDate';
 import { Icon } from '../components/Icon';
-import { WrappedShareCard } from '../components/WrappedShareCard';
+import { WrappedShareCard, WrappedShareStat } from '../components/WrappedShareCard';
+import { WrappedSummary } from '../components/WrappedSummary';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 
@@ -42,6 +43,7 @@ interface Slide {
   detail?: string;
   icon: string;
   theme: SlideTheme;
+  summary?: boolean;
 }
 
 function buildSlides(summary: YearlySummary): Slide[] {
@@ -162,10 +164,10 @@ function buildSlides(summary: YearlySummary): Slide[] {
       icon: 'flash-outline',
     },
     {
-      eyebrow: `${summary.year} COMPLETE`,
-      value: 'What a year.',
-      detail: `${formatNumber(summary.totalSteps)} steps · ${summary.totalWorkouts} workouts · ${formatDistance(summary.totalDistance)}`,
+      eyebrow: `${summary.year} WRAPPED`,
+      value: '',
       icon: 'sparkles',
+      summary: true,
     },
   ];
 
@@ -225,7 +227,7 @@ export function WrappedScreen({ onClose }: Props) {
   const isLast = index === slides.length - 1;
 
   const goNext = () => {
-    if (isLast) { onClose(); return; }
+    if (isLast) return; // the summary stays put until Share or Done
     buzz();
     setIndex(i => i + 1);
   };
@@ -256,19 +258,11 @@ export function WrappedScreen({ onClose }: Props) {
 
   return (
     <View style={[styles.container, { backgroundColor: t.bg }]}>
-      <WrappedShareCard
-        ref={shareCardRef}
-        eyebrow={slide.eyebrow}
-        value={slide.value}
-        detail={slide.detail}
-        icon={slide.icon}
-        bg={t.bg}
-        text={t.text}
-        sub={t.sub}
-        chip={t.chip}
-        chipIcon={t.chipIcon}
-        ghost={t.ghost}
-      />
+      <WrappedShareCard ref={shareCardRef} icon={slide.icon} bg={t.bg} text={t.text} ghost={t.ghost}>
+        {slide.summary
+          ? <WrappedSummary summary={summary} text={t.text} sub={t.sub} />
+          : <WrappedShareStat {...slide} text={t.text} sub={t.sub} chip={t.chip} chipIcon={t.chipIcon} />}
+      </WrappedShareCard>
 
       {/* Giant ghost icon backdrop */}
       <View style={styles.ghostWrap} pointerEvents="none">
@@ -306,20 +300,26 @@ export function WrappedScreen({ onClose }: Props) {
           },
         ]}
       >
-        <View style={[styles.iconChip, { backgroundColor: t.chip }]}>
-          <Icon name={slide.icon} size={26} color={t.chipIcon} />
-        </View>
-        <Text style={[styles.eyebrow, { color: t.sub }]}>{slide.eyebrow}</Text>
-        <Text
-          style={[styles.value, { color: t.text }]}
-          numberOfLines={2}
-          adjustsFontSizeToFit
-        >
-          {slide.value}
-        </Text>
-        {slide.detail ? (
-          <Text style={[styles.detail, { color: t.sub }]}>{slide.detail}</Text>
-        ) : null}
+        {slide.summary ? (
+          <WrappedSummary summary={summary} text={t.text} sub={t.sub} />
+        ) : (
+          <>
+            <View style={[styles.iconChip, { backgroundColor: t.chip }]}>
+              <Icon name={slide.icon} size={26} color={t.chipIcon} />
+            </View>
+            <Text style={[styles.eyebrow, { color: t.sub }]}>{slide.eyebrow}</Text>
+            <Text
+              style={[styles.value, { color: t.text }]}
+              numberOfLines={2}
+              adjustsFontSizeToFit
+            >
+              {slide.value}
+            </Text>
+            {slide.detail ? (
+              <Text style={[styles.detail, { color: t.sub }]}>{slide.detail}</Text>
+            ) : null}
+          </>
+        )}
       </Animated.View>
 
       {/* Footer */}
@@ -332,24 +332,25 @@ export function WrappedScreen({ onClose }: Props) {
             <TouchableOpacity
               onPress={handleShare}
               disabled={sharing}
-              style={[styles.shareBtn, { borderColor: t.sub }, sharing && styles.shareBtnBusy]}
+              style={[
+                styles.shareBtn,
+                { borderColor: t.sub },
+                slide.summary && [styles.shareBtnMain, { backgroundColor: t.text }],
+                sharing && styles.shareBtnBusy,
+              ]}
               activeOpacity={0.7}
               accessibilityRole="button"
-              accessibilityLabel="Share this card"
+              accessibilityLabel={slide.summary ? 'Share your year' : 'Share this card'}
             >
-              <Icon name="share-outline" size={17} color={t.text} />
-              <Text style={[styles.shareText, { color: t.text }]}>Share</Text>
+              <Icon name="share-outline" size={17} color={slide.summary ? t.bg : t.text} />
+              <Text style={[styles.shareText, { color: slide.summary ? t.bg : t.text }]}>
+                {slide.summary ? 'Share your year' : 'Share'}
+              </Text>
             </TouchableOpacity>
           )}
           {isLast && (
-            <TouchableOpacity
-              onPress={onClose}
-              style={[styles.doneBtn, { backgroundColor: slide.theme === 'volt' ? '#111111' : colors.volt }]}
-              activeOpacity={0.85}
-            >
-              <Text style={[styles.doneText, { color: slide.theme === 'volt' ? colors.volt : '#111111' }]}>
-                Done
-              </Text>
+            <TouchableOpacity onPress={onClose} style={styles.doneBtn} activeOpacity={0.7} accessibilityRole="button">
+              <Text style={[styles.doneText, { color: t.text }]}>Done</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -460,9 +461,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
+  shareBtnMain: { borderWidth: 0, paddingHorizontal: 22, paddingVertical: 14 },
   doneBtn: {
-    borderRadius: 50,
-    paddingHorizontal: 28,
+    paddingHorizontal: s.sm,
     paddingVertical: 12,
   },
   doneText: {

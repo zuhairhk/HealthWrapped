@@ -1,6 +1,6 @@
 # Tempo Privacy Policy
 
-**Last updated: November 1, 2026**
+**Last updated: December 22, 2026**
 
 Tempo reads health data from Apple Health with your permission, solely to display summaries, trends and recaps to you. This includes:
 
@@ -25,6 +25,12 @@ Tempo has no user accounts, no sign-up, no analytics SDKs, and no third-party tr
 ## Data storage
 
 Summaries computed from your health data are cached locally on your device only, and can be deleted at any time via Settings > Clear Cached Data inside the app, or by deleting the app.
+
+Your habit check-ins and the days you opened Tempo are also stored only on your device. They are never sent anywhere, and can be deleted via Settings > Delete Habit History.
+
+## Notifications
+
+Reminders are optional and off until you turn them on. They are created on your iPhone, not sent from a server. The morning reminder can show your Sleep Score on your lock screen. If you turn it on, iOS may wake Tempo in the background to read new sleep data from Apple Health, on your device only.
 
 ## Revoking access
 

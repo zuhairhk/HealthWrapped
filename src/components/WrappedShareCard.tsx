@@ -1,4 +1,4 @@
-import React, { Ref } from 'react';
+import React, { ReactNode, Ref } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { s } from '../utils/theme';
 import { Icon } from './Icon';
@@ -8,47 +8,53 @@ export const SHARE_CARD_HEIGHT = 640;
 
 interface Props {
   ref: Ref<View>;
-  eyebrow: string;
-  value: string;
-  detail?: string;
   icon: string;
   bg: string;
   text: string;
-  sub: string;
-  chip: string;
-  chipIcon: string;
   ghost: string;
+  children: ReactNode;
 }
 
 // Rendered off screen at a fixed 9:16 size, so the image is the same on every
 // iPhone. Holds no controls, only what should appear in the shared image.
-export function WrappedShareCard({
-  ref, eyebrow, value, detail, icon, bg, text, sub, chip, chipIcon, ghost,
-}: Props) {
+export function WrappedShareCard({ ref, icon, bg, text, ghost, children }: Props) {
   return (
-    <View style={styles.offscreen} pointerEvents="none">
+    <View style={styles.offscreen} pointerEvents="none" accessibilityElementsHidden>
       <View ref={ref} collapsable={false} style={[styles.card, { backgroundColor: bg }]}>
         <View style={styles.ghostWrap}>
           <Icon name={icon} size={SHARE_CARD_WIDTH * 1.1} color={ghost} />
         </View>
-
-        <View style={styles.content}>
-          <View style={[styles.iconChip, { backgroundColor: chip }]}>
-            <Icon name={icon} size={24} color={chipIcon} />
-          </View>
-          <Text style={[styles.eyebrow, { color: sub }]}>{eyebrow}</Text>
-          <Text style={[styles.value, { color: text }]} numberOfLines={2} adjustsFontSizeToFit>
-            {value}
-          </Text>
-          {detail ? <Text style={[styles.detail, { color: sub }]}>{detail}</Text> : null}
-        </View>
-
+        <View style={styles.content}>{children}</View>
         <View style={styles.brand}>
           <Icon name="pulse" size={14} color={text} />
           <Text style={[styles.brandText, { color: text }]}>TEMPO</Text>
         </View>
       </View>
     </View>
+  );
+}
+
+interface StatProps {
+  eyebrow: string;
+  value: string;
+  detail?: string;
+  icon: string;
+  text: string;
+  sub: string;
+  chip: string;
+  chipIcon: string;
+}
+
+export function WrappedShareStat({ eyebrow, value, detail, icon, text, sub, chip, chipIcon }: StatProps) {
+  return (
+    <>
+      <View style={[styles.iconChip, { backgroundColor: chip }]}>
+        <Icon name={icon} size={24} color={chipIcon} />
+      </View>
+      <Text style={[styles.eyebrow, { color: sub }]}>{eyebrow}</Text>
+      <Text style={[styles.value, { color: text }]} numberOfLines={2} adjustsFontSizeToFit>{value}</Text>
+      {detail ? <Text style={[styles.detail, { color: sub }]}>{detail}</Text> : null}
+    </>
   );
 }
 

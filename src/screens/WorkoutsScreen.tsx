@@ -271,7 +271,6 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: -0.5,
     paddingHorizontal: s.md,
-    paddingTop: s.md,
     paddingBottom: s.sm,
   },
   filterBar: {
