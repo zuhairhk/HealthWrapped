@@ -15,6 +15,7 @@ import { useLastNight } from '../hooks/useLastNight';
 import { useRecapData } from '../hooks/useRecapData';
 import { getSettings, DEFAULT_STEP_GOALS } from '../utils/storage';
 import { colors, s } from '../utils/theme';
+import { LessonId } from '../utils/lessons';
 import { parseLocalDate } from '../utils/localDate';
 import { scoreLabel } from '../utils/sleepScore';
 import { formatNumber } from '../utils/summaryCalculations';
@@ -34,10 +35,11 @@ import { Icon } from '../components/Icon';
 interface Props {
   onOpenSettings: () => void;
   onOpenSleep: () => void;
+  onOpenLesson: (id: LessonId) => void;
   settingsVersion: number; // bumps when Settings closes, so edited goals show
 }
 
-export function HomeScreen({ onOpenSettings, onOpenSleep, settingsVersion }: Props) {
+export function HomeScreen({ onOpenSettings, onOpenSleep, onOpenLesson, settingsVersion }: Props) {
   const [period, setPeriod] = useState<RecapPeriod>('week');
   const [year, setYear] = useState(new Date().getFullYear());
   const [showInsights, setShowInsights] = useState(false);
@@ -111,7 +113,7 @@ export function HomeScreen({ onOpenSettings, onOpenSleep, settingsVersion }: Pro
       />
 
       <SleepScoreCard night={night} recovery={recovery} onPress={onOpenSleep} />
-      <AdviceCard advice={advice} />
+      <AdviceCard advice={advice} onOpenLesson={onOpenLesson} />
       <HabitCheckIn date={date} />
       <StreakCard dailyStepGoal={Math.round(stepGoals.year / 365)} />
       <TodayStepsCard />

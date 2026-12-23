@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { DailyDataPoint } from '../src/types/health';
 import { buildHeatmap, visitStreak } from '../src/utils/activity';
 import { adviceFor } from '../src/utils/advice';
+import { LESSONS, lessonOfTheDay, yourNights } from '../src/utils/lessons';
 import { HabitLog, answeredNights, habitLinks } from '../src/utils/habits';
 import { smoothPath, splitRuns } from '../src/utils/linePath';
 import { addDays, parseLocalDate } from '../src/utils/localDate';
@@ -294,4 +295,27 @@ test('a blank night counts as a no only between ticks, on a day Tempo was opened
   const opened = ['2026-03-20', '2026-03-22', '2026-03-23', '2026-03-25', '2026-03-26', '2026-03-28'];
   assert.deepEqual([...answeredNights(log, opened)].sort(), ['2026-03-22', '2026-03-23', '2026-03-25', '2026-03-26']);
   assert.equal(answeredNights({ '2026-03-23': [] }, opened).size, 0);
+});
+
+test('lessons use your own numbers, and say nothing without enough nights', () => {
+  const end = '2026-03-17';
+  const points = nights(end, 14, { sleepHours: 6.5, awakeMinutes: 20 });
+  points[12].sleepHours = 5.5;
+  assert.match(yourNights('duration', points, end)!, /6h 21m/);
+  assert.match(yourNights('regularity', points, end)!, /11:00 PM.* 0 minutes/);
+  assert.match(yourNights('debt', points, end)!, /about 12 hours more/);
+  assert.match(yourNights('interruptions', points, end)!, /20 minutes a night/);
+  assert.match(yourNights('colds', points, end)!, /^1 of your last 14 nights was under/);
+  assert.match(yourNights('caffeine', points, end)!, /last coffee would be around 2:00 PM/);
+  for (const l of LESSONS) assert.equal(yourNights(l.id, points.slice(0, 2), end), null, l.id);
+});
+
+test('every lesson cites a paper, and the daily one skips what is already linked', () => {
+  assert.equal(new Set(LESSONS.map(l => l.id)).size, LESSONS.length);
+  for (const l of LESSONS) assert.match(l.study.url, /^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/$/, l.id);
+  for (let day = 0; day < 30; day++) {
+    const pick = lessonOfTheDay(day, ['memory', 'debt']);
+    assert.ok(pick.group === 'why' && pick.id !== 'memory' && pick.id !== 'debt');
+    assert.notEqual(pick.id, lessonOfTheDay(day + 1, ['memory', 'debt']).id);
+  }
 });

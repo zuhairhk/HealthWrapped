@@ -1,7 +1,8 @@
 import React from 'react';
-import { ActivityIndicator, Alert, Linking, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, RefreshControl, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { AdviceCard } from '../components/AdviceCard';
 import { Card } from '../components/Card';
+import { LessonRow } from '../components/LessonRow';
 import { HabitCheckIn } from '../components/HabitCheckIn';
 import { Icon } from '../components/Icon';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -14,12 +15,15 @@ import { useLastNight } from '../hooks/useLastNight';
 import { requestReminderPermission } from '../services/reminderService';
 import { ReminderSettings } from '../types/health';
 import { HABITS, MIN_LINK_NIGHTS } from '../utils/habits';
+import { LessonId, lessonById, lessonOfTheDay } from '../utils/lessons';
+import { dayNumber } from '../utils/localDate';
 import { colors, s } from '../utils/theme';
 import { SLEEP_HOURS_METRIC, SLEEP_SCORE_METRIC, TrendMetric, TrendRange } from '../utils/trends';
 
 interface Props {
   onOpenSettings: () => void;
   onOpenTrend: (metric: TrendMetric, range: TrendRange) => void;
+  onOpenLesson: (id: LessonId | null) => void; // null opens the full list
 }
 
 const REMINDERS: { key: keyof ReminderSettings; label: string; note: string }[] = [
@@ -40,10 +44,13 @@ function ToggleRow({ label, note, value, onChange }: { label: string; note?: str
   );
 }
 
-export function SleepScreen({ onOpenSettings, onOpenTrend }: Props) {
+export function SleepScreen({ onOpenSettings, onOpenTrend, onOpenLesson }: Props) {
   const { points, today, loading, refreshing, refresh } = useDailyHistory();
   const { reminders, setReminder, hiddenHabits, setHabitHidden } = useDailyLog();
   const { date, night, stages, parts, recovery, advice, links } = useLastNight();
+
+  // The score, stages and advice cards link to these already
+  const daily = lessonOfTheDay(dayNumber(date), ['duration', 'regularity', 'interruptions', 'memory', advice.lesson]);
 
   const toggleReminder = async (key: keyof ReminderSettings, on: boolean) => {
     if (on && !(await requestReminderPermission())) {
@@ -67,9 +74,20 @@ export function SleepScreen({ onOpenSettings, onOpenTrend }: Props) {
         <ActivityIndicator color={colors.text} style={styles.loading} />
       ) : (
         <>
-          <SleepScoreCard night={night} recovery={recovery} parts={parts} />
-          {stages && night?.sleepScore != null && <Card title="Stages"><StageChart night={stages} /></Card>}
-          <AdviceCard advice={advice} />
+          <SleepScoreCard night={night} recovery={recovery} parts={parts} onOpenLesson={onOpenLesson} />
+          {stages && night?.sleepScore != null && (
+            <Card title="Stages">
+              <StageChart night={stages} />
+              <LessonRow lesson={lessonById('memory')} onPress={() => onOpenLesson('memory')} />
+            </Card>
+          )}
+          <AdviceCard advice={advice} onOpenLesson={onOpenLesson} />
+          <Card title="Why sleep matters">
+            <LessonRow lesson={daily} onPress={() => onOpenLesson(daily.id)} />
+            <TouchableOpacity onPress={() => onOpenLesson(null)} style={styles.all} hitSlop={8} accessibilityRole="button">
+              <Text style={styles.allText}>See all the science</Text>
+            </TouchableOpacity>
+          </Card>
           <View style={styles.trends}>
             {[SLEEP_SCORE_METRIC, SLEEP_HOURS_METRIC].map(metric => (
               <TrendCard key={metric.key} metric={metric} range="month" points={points} today={today} onOpen={() => onOpenTrend(metric, 'month')} />
@@ -123,6 +141,8 @@ const styles = StyleSheet.create({
   toggleText: { flex: 1 },
   toggleLabel: { color: colors.text, fontSize: 15, fontWeight: '600' },
   toggleNote: { color: colors.muted, fontSize: 13, marginTop: 1 },
+  all: { alignSelf: 'flex-start', marginTop: 12 },
+  allText: { color: colors.text, fontSize: 14, fontWeight: '700', textDecorationLine: 'underline' },
   link: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
   linkText: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
   linkScore: { color: colors.text, fontSize: 20, fontWeight: '900', fontVariant: ['tabular-nums'] },

@@ -1,17 +1,19 @@
 import { DailyDataPoint, HabitId } from '../types/health';
+import { LessonId } from './lessons';
 
 export interface Habit {
   id: HabitId;
   label: string;
   icon: string;
   did: string; // completes "On nights you ..."
+  lesson: LessonId;
 }
 
 export const HABITS: Habit[] = [
-  { id: 'noCaffeine', label: 'No caffeine after noon', icon: 'cafe-outline', did: 'skipped caffeine after noon' },
-  { id: 'noScreens', label: 'No screens before bed', icon: 'phone-portrait-outline', did: 'put screens away before bed' },
-  { id: 'journal', label: 'Journaled', icon: 'book-outline', did: 'journaled' },
-  { id: 'meditate', label: 'Meditated', icon: 'leaf-outline', did: 'meditated' },
+  { id: 'noCaffeine', label: 'No caffeine after noon', icon: 'cafe-outline', did: 'skipped caffeine after noon', lesson: 'caffeine' },
+  { id: 'noScreens', label: 'No screens before bed', icon: 'phone-portrait-outline', did: 'put screens away before bed', lesson: 'screens' },
+  { id: 'journal', label: 'Journaled', icon: 'book-outline', did: 'journaled', lesson: 'writing' },
+  { id: 'meditate', label: 'Meditated', icon: 'leaf-outline', did: 'meditated', lesson: 'meditation' },
 ];
 
 // Keyed by the morning you woke up, like sleep nights. Only what was done is

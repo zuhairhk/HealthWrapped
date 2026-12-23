@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { DailyDataPoint } from '../types/health';
+import { LessonId } from '../utils/lessons';
 import { Recovery } from '../utils/recovery';
 import { SCORE_WEIGHTS, ScoreParts, scoreLabel } from '../utils/sleepScore';
 import { formatClockMinutes } from '../utils/summaryCalculations';
@@ -13,23 +14,32 @@ interface Props {
   recovery: Recovery | null;
   parts?: ScoreParts | null; // shown on the Sleep tab only
   onPress?: () => void;
+  onOpenLesson?: (id: LessonId) => void;
 }
 
-function Part({ label, earned, max, missing }: { label: string; earned: number | null; max: number; missing: string }) {
+function Part({ label, earned, max, missing, onPress }: { label: string; earned: number | null; max: number; missing: string; onPress?: () => void }) {
+  const value = earned != null ? `${Math.round(earned)} / ${max}` : missing;
   return (
-    <View style={styles.part}>
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.7}
+      style={styles.part}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${earned != null ? `${Math.round(earned)} of ${max}` : missing}. Why it matters.`}
+    >
       <View style={styles.partTop}>
         <Text style={styles.partLabel}>{label}</Text>
-        <Text style={styles.partValue}>{earned != null ? `${Math.round(earned)} / ${max}` : missing}</Text>
+        <Text style={styles.partValue}>{value}</Text>
+        <Icon name="chevron-forward" size={14} color="rgba(255,255,255,0.5)" />
       </View>
       <View style={styles.track}>
-        {earned != null && <View style={[styles.fill, { width: `${(earned / max) * 100}%` }]} />}
+        {earned != null && <View style={[styles.fill, { width: `${(Math.round(earned) / max) * 100}%` }]} />}
       </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 
-export function SleepScoreCard({ night, recovery, parts, onPress }: Props) {
+export function SleepScoreCard({ night, recovery, parts, onPress, onOpenLesson }: Props) {
   const score = night?.sleepScore;
 
   if (!night || score == null) {
@@ -45,7 +55,7 @@ export function SleepScoreCard({ night, recovery, parts, onPress }: Props) {
   }
 
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress} disabled={!onPress} activeOpacity={0.85}>
+    <TouchableOpacity style={styles.card} onPress={onPress} disabled={!onPress} accessible={!!onPress} activeOpacity={0.85}>
       <View style={styles.top}>
         <Text style={styles.eyebrow}>Sleep Score</Text>
         {onPress && <Icon name="chevron-forward" size={16} color="rgba(255,255,255,0.5)" />}
@@ -79,9 +89,9 @@ export function SleepScoreCard({ night, recovery, parts, onPress }: Props) {
 
       {parts && (
         <View style={styles.parts}>
-          <Part label="Duration" earned={parts.duration} max={SCORE_WEIGHTS.duration} missing="" />
-          <Part label="Bedtime" earned={parts.bedtime} max={SCORE_WEIGHTS.bedtime} missing="Needs more nights" />
-          <Part label="Interruptions" earned={parts.interruptions} max={SCORE_WEIGHTS.interruptions} missing="Not recorded" />
+          <Part label="Duration" earned={parts.duration} max={SCORE_WEIGHTS.duration} missing="" onPress={() => onOpenLesson?.('duration')} />
+          <Part label="Bedtime" earned={parts.bedtime} max={SCORE_WEIGHTS.bedtime} missing="Needs more nights" onPress={() => onOpenLesson?.('regularity')} />
+          <Part label="Interruptions" earned={parts.interruptions} max={SCORE_WEIGHTS.interruptions} missing="Not recorded" onPress={() => onOpenLesson?.('interruptions')} />
         </View>
       )}
     </TouchableOpacity>
@@ -102,10 +112,10 @@ const styles = StyleSheet.create({
   fact: { flex: 1 },
   factValue: { color: colors.textOnDark, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
   factLabel: { color: 'rgba(255,255,255,0.6)', fontSize: 12, marginTop: 2 },
-  parts: { marginTop: 18, gap: 14 },
-  part: {},
-  partTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  partLabel: { color: colors.textOnDark, fontSize: 14, fontWeight: '600' },
+  parts: { marginTop: 12 },
+  part: { paddingVertical: 8 },
+  partTop: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
+  partLabel: { flex: 1, color: colors.textOnDark, fontSize: 14, fontWeight: '600' },
   partValue: { color: 'rgba(255,255,255,0.7)', fontSize: 14, fontVariant: ['tabular-nums'] },
   track: { height: 4, borderRadius: 2, backgroundColor: colors.inkSoft, overflow: 'hidden' },
   fill: { height: 4, borderRadius: 2, backgroundColor: colors.volt },

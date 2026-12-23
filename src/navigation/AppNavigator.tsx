@@ -8,6 +8,7 @@ import { SleepScreen } from '../screens/SleepScreen';
 import { TrendDetailScreen } from '../screens/TrendDetailScreen';
 import { WorkoutsScreen } from '../screens/WorkoutsScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
+import { LearnScreen } from '../screens/LearnScreen';
 import { WrappedScreen } from '../screens/WrappedScreen';
 import { NoHealthDataScreen } from '../screens/NoHealthDataScreen';
 import { DailyHistoryProvider } from '../hooks/DailyHistoryProvider';
@@ -15,12 +16,14 @@ import { DailyLogProvider } from '../hooks/DailyLogProvider';
 import { useHealthDataCheck } from '../hooks/useHealthDataCheck';
 import { useReminders } from '../hooks/useReminders';
 import { getSettings, saveSettings } from '../utils/storage';
+import { LessonId } from '../utils/lessons';
 import { colors, s } from '../utils/theme';
 import { TrendMetric, TrendRange } from '../utils/trends';
 import { Icon } from '../components/Icon';
+import { SheetPage } from '../components/SheetPage';
 
 type Tab = 'home' | 'trends' | 'sleep';
-type Sheet = 'settings' | 'workouts' | 'wrapped' | null;
+type Sheet = 'settings' | 'workouts' | 'wrapped' | 'learn' | null;
 
 const TABS: { key: Tab; label: string; icon: string; iconActive: string }[] = [
   { key: 'home',   label: 'Home',   icon: 'home-outline',        iconActive: 'home' },
@@ -70,24 +73,13 @@ function TabBar({ tab, setTab, onOpenWrapped }: { tab: Tab; setTab: (t: Tab) => 
   );
 }
 
-function SheetPage({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <TouchableOpacity onPress={onClose} style={styles.back} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close">
-        <Icon name="chevron-down" size={20} color={colors.text} />
-        <Text style={styles.backText}>Close</Text>
-      </TouchableOpacity>
-      <View style={styles.screen}>{children}</View>
-    </View>
-  );
-}
-
 function Tabs({ onResetOnboarding }: { onResetOnboarding: () => void }) {
   const [tab, setTab] = useState<Tab>('home');
   const [sheet, setSheet] = useState<Sheet>(null);
   const [settingsVersion, setSettingsVersion] = useState(0);
   const [trend, setTrend] = useState<{ metric: TrendMetric; range: TrendRange } | null>(null);
+
+  const [lesson, setLesson] = useState<LessonId | null>(null);
 
   const openFromReminder = useCallback((next: Tab) => {
     setSheet(null);
@@ -102,12 +94,13 @@ function Tabs({ onResetOnboarding }: { onResetOnboarding: () => void }) {
   };
   const openSettings = () => setSheet('settings');
   const openWrapped = () => setSheet('wrapped');
+  const openLesson = (id: LessonId | null) => { setLesson(id); setSheet('learn'); };
   const openTrend = (metric: TrendMetric, range: TrendRange) => setTrend({ metric, range });
 
   const renderScreen = () => {
     switch (tab) {
       case 'home':
-        return <HomeScreen onOpenSettings={openSettings} onOpenSleep={() => setTab('sleep')} settingsVersion={settingsVersion} />;
+        return <HomeScreen onOpenSettings={openSettings} onOpenSleep={() => setTab('sleep')} onOpenLesson={openLesson} settingsVersion={settingsVersion} />;
       case 'trends':
         return (
           <TrendsScreen
@@ -117,7 +110,7 @@ function Tabs({ onResetOnboarding }: { onResetOnboarding: () => void }) {
           />
         );
       case 'sleep':
-        return <SleepScreen onOpenSettings={openSettings} onOpenTrend={openTrend} />;
+        return <SleepScreen onOpenSettings={openSettings} onOpenTrend={openTrend} onOpenLesson={openLesson} />;
     }
   };
 
@@ -135,6 +128,10 @@ function Tabs({ onResetOnboarding }: { onResetOnboarding: () => void }) {
       </Modal>
       <Modal visible={sheet === 'settings'} animationType="slide" onRequestClose={close}>
         <SheetPage onClose={close}><SettingsScreen onResetOnboarding={onResetOnboarding} /></SheetPage>
+      </Modal>
+
+      <Modal visible={sheet === 'learn'} animationType="slide" onRequestClose={close}>
+        <LearnScreen initial={lesson} onClose={close} />
       </Modal>
 
       {/* Not a Modal: those decide their own orientation, and this one turns to landscape */}
@@ -206,8 +203,6 @@ const styles = StyleSheet.create({
   center:     { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   topSafe:    { backgroundColor: colors.bg },
   screen:     { flex: 1 },
-  back:       { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: s.md, paddingVertical: 12 },
-  backText:   { color: colors.text, fontSize: 16, fontWeight: '600' },
   tabBar: {
     flexDirection: 'row',
     backgroundColor: colors.card,

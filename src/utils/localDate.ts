@@ -19,3 +19,9 @@ export function addDays(key: string, days: number): string {
   d.setDate(d.getDate() + days);
   return localDateKey(d);
 }
+
+// Days since 1970 for a local date, for things that change once a day
+export function dayNumber(date: string): number {
+  const d = parseLocalDate(date);
+  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+}
