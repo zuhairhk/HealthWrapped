@@ -26,7 +26,7 @@ export function HabitCheckIn({ date }: { date: string }) {
   return (
     <Card
       title="Before bed last night"
-      note={answered ? 'Saved. Change it any time today.' : 'Tap what you did. Tempo looks for what goes with your best nights.'}
+      note={answered ? 'Saved.' : 'Tap what you did. Tempo looks for what goes with your best nights.'}
     >
       <View style={styles.grid}>
         {habits.map(h => {
