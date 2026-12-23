@@ -10,12 +10,12 @@ import { Icon } from './Icon';
 let Haptics: any = null;
 try { Haptics = require('react-native-haptic-feedback').default; } catch {}
 
+// The highlighted habits are the saved answer, so there is nothing to confirm
 export function HabitCheckIn({ date }: { date: string }) {
   const { log, hiddenHabits, setHabits } = useDailyLog();
   const habits = HABITS.filter(h => !hiddenHabits.includes(h.id));
   if (habits.length === 0) return null;
 
-  const answered = log[date] !== undefined;
   const done = log[date] ?? [];
 
   const toggle = (id: HabitId) => {
@@ -24,10 +24,7 @@ export function HabitCheckIn({ date }: { date: string }) {
   };
 
   return (
-    <Card
-      title="Before bed last night"
-      note={answered ? 'Saved.' : 'Tap what you did. Tempo looks for what goes with your best nights.'}
-    >
+    <Card title="Before bed last night">
       <View style={styles.grid}>
         {habits.map(h => {
           const on = done.includes(h.id);
@@ -47,11 +44,6 @@ export function HabitCheckIn({ date }: { date: string }) {
           );
         })}
       </View>
-      {!answered && (
-        <TouchableOpacity onPress={() => setHabits(date, [])} style={styles.none} hitSlop={6} accessibilityRole="button">
-          <Text style={styles.noneText}>None of these</Text>
-        </TouchableOpacity>
-      )}
     </Card>
   );
 }
@@ -64,6 +56,4 @@ const styles = StyleSheet.create({
   },
   on: { backgroundColor: colors.volt },
   label: { flex: 1, color: colors.text, fontSize: 13, fontWeight: '600', lineHeight: 17 },
-  none: { alignSelf: 'flex-start', marginTop: 12 },
-  noneText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
 });

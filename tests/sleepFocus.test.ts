@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { DailyDataPoint } from '../src/types/health';
 import { buildHeatmap, visitStreak } from '../src/utils/activity';
 import { adviceFor } from '../src/utils/advice';
-import { HabitLog, habitLinks } from '../src/utils/habits';
+import { HabitLog, answeredNights, habitLinks } from '../src/utils/habits';
 import { smoothPath, splitRuns } from '../src/utils/linePath';
 import { addDays, parseLocalDate } from '../src/utils/localDate';
 import { buildDailyPoints } from '../src/utils/periodSummary';
@@ -158,14 +158,15 @@ test('streak runs across clock changes', () => {
 });
 
 test('habit links need five nights each way and a real difference', () => {
-  const points = nights('2026-03-20', 10).map((p, i) => ({ ...p, sleepScore: i % 2 ? 85 : 75 }));
-  const log: HabitLog = Object.fromEntries(points.map((p, i) => [p.date, i % 2 ? ['journal'] : []]));
-  const links = habitLinks(points, log);
+  const points = nights('2026-03-20', 11).map((p, i) => ({ ...p, sleepScore: i % 2 ? 75 : 85 }));
+  const log: HabitLog = Object.fromEntries(points.map((p, i) => [p.date, i % 2 ? [] : ['journal']]));
+  const opened = points.map(p => p.date);
+  const links = habitLinks(points, log, opened);
   assert.equal(links.length, 1);
   assert.deepEqual([links[0].habit.id, links[0].withScore, links[0].withoutScore], ['journal', 85, 75]);
-  assert.equal(habitLinks(points, log, ['journal']).length, 0);
-  assert.equal(habitLinks(points.slice(0, 9), log).length, 0);
-  assert.equal(habitLinks(points.map(p => ({ ...p, sleepScore: 80 })), log).length, 0);
+  assert.equal(habitLinks(points, log, opened, ['journal']).length, 0);
+  assert.equal(habitLinks(points.slice(0, 9), log, opened).length, 0);
+  assert.equal(habitLinks(points.map(p => ({ ...p, sleepScore: 80 })), log, opened).length, 0);
 });
 
 test('advice names a late night, and always has something to say', () => {
@@ -286,4 +287,11 @@ test('catch-up advice does not ask for a bedtime already met', () => {
   assert.match(adviceFor(points, '2026-03-17', []).text, /asleep by 10:30 PM/);
   points[9].bedtimeMinutes = -100;
   assert.match(adviceFor(points, '2026-03-17', []).text, /Another like it/);
+});
+
+test('a blank night counts as a no only between ticks, on a day Tempo was opened', () => {
+  const log: HabitLog = { '2026-03-22': ['journal'], '2026-03-23': [], '2026-03-26': ['meditate'] };
+  const opened = ['2026-03-20', '2026-03-22', '2026-03-23', '2026-03-25', '2026-03-26', '2026-03-28'];
+  assert.deepEqual([...answeredNights(log, opened)].sort(), ['2026-03-22', '2026-03-23', '2026-03-25', '2026-03-26']);
+  assert.equal(answeredNights({ '2026-03-23': [] }, opened).size, 0);
 });

@@ -9,9 +9,9 @@ import { useDailyLog } from './DailyLogProvider';
 // Home and Sleep both describe the same night, so they read it from one place
 export function useLastNight() {
   const { points, nights, focusDay } = useDailyHistory();
-  const { log, hiddenHabits } = useDailyLog();
+  const { log, openDays, hiddenHabits } = useDailyLog();
   return useMemo(() => {
-    const links = habitLinks(points, log, hiddenHabits);
+    const links = habitLinks(points, log, openDays, hiddenHabits);
     return {
       date: focusDay,
       night: points.find(p => p.date === focusDay),
@@ -21,5 +21,5 @@ export function useLastNight() {
       advice: adviceFor(points, focusDay, links),
       links,
     };
-  }, [points, nights, focusDay, log, hiddenHabits]);
+  }, [points, nights, focusDay, log, openDays, hiddenHabits]);
 }
