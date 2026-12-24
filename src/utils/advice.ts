@@ -1,5 +1,5 @@
 import { DailyDataPoint } from '../types/health';
-import { HabitLink } from './habits';
+import { describeHabit, HabitLink } from './habits';
 import { LessonId } from './lessons';
 import { addDays, dayNumber } from './localDate';
 import { HIGH_SCORE, clockDistance, hasSleep, usualBedtime } from './sleepScore';
@@ -11,7 +11,7 @@ export interface Advice {
   icon: string;
   title: string;
   text: string;
-  lesson: LessonId; // the science behind it
+  lesson?: LessonId; // the science behind it, unless it's about the user's own habit
 }
 
 const GENERAL: Advice[] = [
@@ -73,9 +73,10 @@ export function adviceFor(points: DailyDataPoint[], date: string, links: HabitLi
 
   if (links.length > 0) {
     const { habit, withScore, withoutScore } = links[0];
+    const { icon, did, lesson } = describeHabit(habit);
     found.push({
-      id: `habit-${habit.id}`, icon: habit.icon, title: 'What goes with your best nights', lesson: habit.lesson,
-      text: `On nights you ${habit.did}, your score averaged ${withScore}, against ${withoutScore} on other nights.`,
+      id: `habit-${habit.id}`, icon, title: 'What goes with your best nights', lesson,
+      text: `On nights you ${did}, your score averaged ${withScore}, against ${withoutScore} on other nights.`,
     });
   }
 

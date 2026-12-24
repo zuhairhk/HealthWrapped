@@ -11,42 +11,30 @@ import {
 } from 'react-native';
 import { RecapPeriod, StepGoals } from '../types/health';
 import { useDailyHistory } from '../hooks/DailyHistoryProvider';
-import { useLastNight } from '../hooks/useLastNight';
 import { useRecapData } from '../hooks/useRecapData';
 import { getSettings, DEFAULT_STEP_GOALS } from '../utils/storage';
 import { colors, s } from '../utils/theme';
-import { LessonId } from '../utils/lessons';
-import { parseLocalDate } from '../utils/localDate';
-import { scoreLabel } from '../utils/sleepScore';
-import { formatNumber } from '../utils/summaryCalculations';
-import { AdviceCard } from '../components/AdviceCard';
 import { HabitCheckIn } from '../components/HabitCheckIn';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { SleepScoreCard } from '../components/SleepScoreCard';
-import { StreakCard } from '../components/StreakCard';
 import { TodayStepsCard } from '../components/TodayStepsCard';
 import { RecapSegmentedControl } from '../components/RecapSegmentedControl';
 import { HeroRecapCard } from '../components/HeroRecapCard';
-import { MetricTile } from '../components/MetricTile';
 import { InsightCard } from '../components/InsightCard';
 import { HighlightCarousel } from '../components/HighlightCarousel';
 import { Icon } from '../components/Icon';
 
 interface Props {
   onOpenSettings: () => void;
-  onOpenSleep: () => void;
-  onOpenLesson: (id: LessonId) => void;
   settingsVersion: number; // bumps when Settings closes, so edited goals show
 }
 
-export function HomeScreen({ onOpenSettings, onOpenSleep, onOpenLesson, settingsVersion }: Props) {
+export function HomeScreen({ onOpenSettings, settingsVersion }: Props) {
   const [period, setPeriod] = useState<RecapPeriod>('week');
   const [year, setYear] = useState(new Date().getFullYear());
   const [showInsights, setShowInsights] = useState(false);
   const [stepGoals, setStepGoals] = useState<StepGoals>(DEFAULT_STEP_GOALS);
 
-  const { points, today, loading, refreshing, error, refresh } = useDailyHistory();
-  const { date, night, recovery, advice } = useLastNight();
+  const { points, focusDay, loading, refreshing, error, refresh } = useDailyHistory();
   const periodSummary = useRecapData(period, year);
 
   useEffect(() => {
@@ -74,22 +62,7 @@ export function HomeScreen({ onOpenSettings, onOpenSleep, onOpenLesson, settings
   }
 
   const currentYear = new Date().getFullYear();
-  const {
-    totalSteps,
-    avgDailySteps,
-    totalDistanceKm,
-    totalActiveCalories,
-    totalExerciseMinutes,
-    totalWorkouts,
-    avgSleepHours,
-    sleepScore,
-    avgRestingHR,
-    totalFlights,
-    insights,
-    stepsChangePercent,
-    caloriesChangePercent,
-    workoutsChangePercent,
-  } = periodSummary;
+  const { insights } = periodSummary;
 
   return (
     <>
@@ -106,23 +79,7 @@ export function HomeScreen({ onOpenSettings, onOpenSleep, onOpenLesson, settings
         />
       }
     >
-      <ScreenHeader
-        title="Today"
-        subtitle={parseLocalDate(today).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-        onOpenSettings={onOpenSettings}
-      />
-
-      <SleepScoreCard night={night} recovery={recovery} onPress={onOpenSleep} />
-      <AdviceCard advice={advice} onOpenLesson={onOpenLesson} />
-      <HabitCheckIn date={date} />
-      <StreakCard dailyStepGoal={Math.round(stepGoals.year / 365)} />
-      <TodayStepsCard />
-
-      <View style={styles.recapHeader}>
-        <View style={styles.recapText}>
-          <Text style={styles.recapTitle}>{periodSummary.label}</Text>
-          <Text style={styles.recapRange}>{periodSummary.dateRangeLabel}</Text>
-        </View>
+      <ScreenHeader title={periodSummary.label} subtitle={periodSummary.dateRangeLabel} onOpenSettings={onOpenSettings}>
         {period === 'year' && (
           <View style={styles.years}>
             <TouchableOpacity onPress={() => setYear(year - 1)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Previous year">
@@ -139,83 +96,11 @@ export function HomeScreen({ onOpenSettings, onOpenSleep, onOpenLesson, settings
             </TouchableOpacity>
           </View>
         )}
-      </View>
+      </ScreenHeader>
       <RecapSegmentedControl period={period} onChange={setPeriod} />
-
       <HeroRecapCard summary={periodSummary} stepGoal={stepGoals[period]} />
-
-      {/* Metric tile grid */}
-      <View style={styles.tileGrid}>
-        <MetricTile
-          label="Steps"
-          icon="footsteps-outline"
-          tint={colors.accent}
-          value={formatNumber(totalSteps)}
-          contextLine={`avg ${formatNumber(avgDailySteps)}/day`}
-          changePercent={stepsChangePercent}
-        />
-        <MetricTile
-          label="Distance"
-          icon="navigate-outline"
-          tint={colors.teal}
-          value={totalDistanceKm.toFixed(1)}
-          unit="km"
-        />
-      </View>
-      <View style={styles.tileGrid}>
-        <MetricTile
-          label="Calories"
-          icon="flame-outline"
-          tint={colors.red}
-          value={formatNumber(totalActiveCalories)}
-          unit="kcal"
-          changePercent={caloriesChangePercent}
-        />
-        <MetricTile
-          label="Exercise"
-          icon="stopwatch-outline"
-          tint={colors.orange}
-          value={formatNumber(totalExerciseMinutes)}
-          unit="min"
-          contextLine={`${totalWorkouts} workout${totalWorkouts !== 1 ? 's' : ''}`}
-          changePercent={workoutsChangePercent}
-        />
-      </View>
-      <View style={styles.tileGrid}>
-        <MetricTile
-          label="Avg Sleep"
-          icon="moon-outline"
-          tint={colors.purple}
-          value={avgSleepHours !== null ? avgSleepHours.toFixed(1) : ''}
-          unit={avgSleepHours !== null ? 'hrs' : undefined}
-          available={avgSleepHours !== null && avgSleepHours > 0}
-        />
-        <MetricTile
-          label="Sleep Score"
-          icon="bed-outline"
-          value={sleepScore != null ? String(sleepScore) : ''}
-          unit={sleepScore != null ? '/ 100' : undefined}
-          contextLine={sleepScore != null ? scoreLabel(sleepScore) : undefined}
-          available={sleepScore != null}
-        />
-      </View>
-      <View style={styles.tileGrid}>
-        <MetricTile
-          label="Resting HR"
-          icon="heart-outline"
-          tint={colors.red}
-          value={avgRestingHR !== null ? String(avgRestingHR) : ''}
-          unit={avgRestingHR !== null ? 'bpm' : undefined}
-          available={avgRestingHR !== null && avgRestingHR > 0}
-        />
-        <MetricTile
-          label="Flights Climbed"
-          icon="trending-up-outline"
-          value={formatNumber(totalFlights)}
-          contextLine="floors of stairs"
-          available={totalFlights > 0}
-        />
-      </View>
+      <HabitCheckIn kind="day" date={focusDay} />
+      <TodayStepsCard />
 
       {/* Insights entry */}
       {insights.length > 0 && (
@@ -311,22 +196,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontSize: 15,
   },
-  tileGrid: {
-    flexDirection: 'row',
-    gap: s.sm,
-    marginHorizontal: s.md,
-    marginBottom: s.sm,
-  },
-  recapHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: s.md,
-    paddingTop: s.lg,
-    paddingBottom: 12,
-  },
-  recapText: { flex: 1 },
-  recapTitle: { color: colors.text, fontSize: 20, fontWeight: '900', letterSpacing: -0.3 },
-  recapRange: { color: colors.muted, fontSize: 13, marginTop: 2 },
   years: { flexDirection: 'row', gap: s.md },
   insightsEntry: {
     flexDirection: 'row',

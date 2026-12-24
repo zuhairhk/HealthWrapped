@@ -106,7 +106,7 @@ export function SettingsScreen({ onResetOnboarding }: Props) {
   };
 
   const handleDeleteHabits = () => {
-    Alert.alert('Delete habit history?', 'This removes your check-ins and your streak. It can\'t be undone.', [
+    Alert.alert('Delete habit history?', 'This removes every check-in and clears your heat map. Your habits stay. It can\'t be undone.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: deleteHistory },
     ]);
@@ -134,7 +134,7 @@ export function SettingsScreen({ onResetOnboarding }: Props) {
         <Row label="Reset to defaults" onPress={resetGoals} />
       </View>
       <Text style={styles.goalNote}>
-        Goals drive the progress bar on your home screen, and the yearly goal sets the daily step target in your heat map. Pick something that pushes you without burning you out.
+        Goals drive the progress bar on your home screen. Pick something that pushes you without burning you out.
       </Text>
 
       <Text style={styles.sectionTitle}>Data</Text>
@@ -163,7 +163,7 @@ export function SettingsScreen({ onResetOnboarding }: Props) {
       <Text style={styles.sectionTitle}>Privacy</Text>
       <View style={[styles.card, { padding: s.md }]}>
         <Text style={styles.privacy}>
-          All health data is read locally from Apple Health and never uploaded, shared, or transmitted. Summaries, habit check-ins and your streak are stored only on your device.
+          All health data is read locally from Apple Health and never uploaded, shared, or transmitted. Summaries, your habits and your check-ins are stored only on your device.
         </Text>
       </View>
 

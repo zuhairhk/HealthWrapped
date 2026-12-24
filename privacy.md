@@ -26,7 +26,7 @@ Tempo has no user accounts, no sign-up, no analytics SDKs, and no third-party tr
 
 Summaries computed from your health data are cached locally on your device only, and can be deleted at any time via Settings > Clear Cached Data inside the app, or by deleting the app.
 
-Your habit check-ins and the days you opened Tempo are also stored only on your device. They are never sent anywhere, and can be deleted via Settings > Delete Habit History.
+The habits you add, your check-ins and the days you opened Tempo are also stored only on your device. They are never sent anywhere. Check-ins and opened days can be deleted via Settings > Delete Habit History. To stop tracking a habit, tap Edit on its card. Deleting the app removes everything.
 
 ## Notifications
 

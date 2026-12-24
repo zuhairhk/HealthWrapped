@@ -71,7 +71,7 @@ export function HeroRecapCard({ summary, stepGoal }: Props) {
       <View style={styles.statsRow}>
         <Stat label="Distance" value={`${summary.totalDistanceKm.toFixed(1)} km`} />
         <View style={styles.statDivider} />
-        <Stat label="Calories" value={formatNumber(summary.totalActiveCalories)} />
+        <Stat label="Exercise" value={`${formatNumber(summary.totalExerciseMinutes)} min`} />
         <View style={styles.statDivider} />
         <Stat label="Workouts" value={String(summary.totalWorkouts)} />
       </View>
@@ -82,7 +82,7 @@ export function HeroRecapCard({ summary, stepGoal }: Props) {
 const styles = StyleSheet.create({
   card: {
     marginHorizontal: s.md,
-    marginBottom: s.sm,
+    marginBottom: 12,
     borderRadius: radii.lg + 8,
     padding: s.lg,
     backgroundColor: colors.ink,

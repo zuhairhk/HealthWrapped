@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DailyDataPoint } from '../src/types/health';
-import { buildHeatmap, visitStreak } from '../src/utils/activity';
 import { adviceFor } from '../src/utils/advice';
 import { LESSONS, lessonOfTheDay, yourNights } from '../src/utils/lessons';
-import { HabitLog, answeredNights, habitLinks } from '../src/utils/habits';
+import {
+  activeHabits, addHabit, answeredNights, buildHeatmap, canAddHabit, Habit, habitLinks, HabitLog, removeHabit, restartHabits, starterHabits,
+} from '../src/utils/habits';
 import { smoothPath, splitRuns } from '../src/utils/linePath';
 import { addDays, parseLocalDate } from '../src/utils/localDate';
 import { buildDailyPoints } from '../src/utils/periodSummary';
@@ -125,49 +126,83 @@ test('recovery follows the score and the debt', () => {
   assert.equal(recoveryFor([], '2026-03-17'), null);
 });
 
-test('heat map levels, empty days and future days', () => {
+const dayHabit = (id: string, added: string, removed?: string): Habit => ({ id, kind: 'day', label: id, added, removed });
+
+test('heat map shades by the share of habits done, and leaves untracked days blank', () => {
   const today = '2026-03-18'; // Wednesday
-  const weeks = buildHeatmap([
-    day('2026-03-18', { steps: 12000, sleepScore: 90, workouts: 1 }),
-    day('2026-03-17', { steps: 2000, sleepScore: 50 }),
-    day('2026-03-16', { steps: 12000 }),
-  ], today, 10000, 4);
+  const four = ['a', 'b', 'c', 'd'].map(id => dayHabit(id, '2026-03-16'));
+  const log: HabitLog = { '2026-03-16': ['a'], '2026-03-17': ['a', 'b', 'c'], '2026-03-18': ['a', 'b', 'c', 'd'] };
+  const weeks = buildHeatmap(four, log, today, 4);
   assert.equal(weeks.length, 4);
   const last = weeks[3];
   assert.equal(last[3]?.date, today);
-  assert.equal(last[3]?.level, 3);
-  assert.deepEqual([last[2]?.level, last[2]?.hasData], [0, true]);
-  assert.equal(last[1]?.level, 1);
-  assert.deepEqual([last[0]?.level, last[0]?.hasData], [0, false]);
-  assert.equal(last[4], null);
+  assert.deepEqual(last.map(d => d && [d.done, d.total, d.level]),
+    [[0, 0, 0], [1, 4, 1], [3, 4, 3], [4, 4, 4], null, null, null]);
+  // The same single tick is a full day when it is the only habit
+  assert.equal(buildHeatmap([dayHabit('a', '2026-03-16')], log, today, 1)[0][1]?.level, 4);
 });
 
-test('streak survives until the day ends, then resets', () => {
-  const days = ['2026-03-14', '2026-03-15', '2026-03-16'];
-  assert.deepEqual(visitStreak(days, '2026-03-16'), { current: 3, longest: 3 });
-  assert.equal(visitStreak(days, '2026-03-17').current, 3);
-  assert.deepEqual(visitStreak(days, '2026-03-18'), { current: 0, longest: 3 });
-  assert.equal(visitStreak([], '2026-03-18').current, 0);
+test('adding or removing a habit leaves past days as they were', () => {
+  const habits = [dayHabit('a', '2026-03-15'), dayHabit('old', '2026-03-15', '2026-03-17'), dayHabit('new', '2026-03-17')];
+  const log: HabitLog = { '2026-03-16': ['a', 'old'], '2026-03-17': ['a', 'old'] };
+  const week = buildHeatmap(habits, log, '2026-03-18', 1)[0];
+  assert.deepEqual([week[1]?.done, week[1]?.total], [2, 2]);
+  assert.deepEqual([week[2]?.done, week[2]?.total], [1, 2]); // 'old' no longer counts
 });
 
-test('streak runs across clock changes', () => {
-  for (const start of ['2026-03-05', '2026-03-26', '2026-10-22', '2026-10-29']) {
-    const days = Array.from({ length: 10 }, (_, i) => addDays(start, i));
-    assert.equal(new Set(days).size, 10);
-    assert.equal(visitStreak(days, days[9]).current, 10);
+test('heat map has every day once across clock changes', () => {
+  for (const today of ['2026-03-12', '2026-04-02', '2026-10-29', '2026-11-05']) {
+    const dates = buildHeatmap([], {}, today, 17).flat().filter(d => d !== null).map(d => d.date);
+    assert.equal(new Set(dates).size, dates.length);
+    assert.equal(dates[dates.length - 1], today);
+    assert.ok(dates.every((d, i) => i === 0 || addDays(dates[i - 1], 1) === d));
   }
+});
+
+test('habits: four at most, no blanks or repeats, each tracker separate', () => {
+  const on = '2026-03-18';
+  let habits = starterHabits();
+  assert.equal(activeHabits(habits, 'night', on).length, 4);
+  assert.equal(canAddHabit(habits, 'night', 'Read', on), false);
+  assert.equal(canAddHabit(habits, 'day', '   ', on), false);
+  habits = addHabit(habits, 'day', '  10,000 steps ', on, 'x');
+  assert.equal(activeHabits(habits, 'day', on)[0].label, '10,000 steps');
+  assert.equal(canAddHabit(habits, 'day', '10,000 STEPS', on), false);
+  habits = addHabit(removeHabit(habits, 'journal', on), 'night', 'Read', on, 'r');
+  assert.deepEqual(activeHabits(habits, 'night', on).map(h => h.label).sort(), ['Meditated', 'No caffeine after noon', 'No screens before bed', 'Read']);
+});
+
+test('removing a habit by mistake and adding it back keeps its history', () => {
+  const removed = removeHabit(starterHabits(), 'journal', '2026-03-18');
+  const back = addHabit(removed, 'night', 'journaled', '2026-03-18', 'new');
+  assert.deepEqual(back.find(h => h.id === 'journal'), { id: 'journal', kind: 'night', label: 'Journaled', added: '' });
+  assert.equal(back.length, 4);
+  // Days later it starts fresh, so the gap is not read as nights it was skipped
+  assert.equal(addHabit(removed, 'night', 'Journaled', '2026-03-25', 'new').find(h => h.id === 'new')?.added, '2026-03-25');
+});
+
+test('habits hidden in the last version stay hidden, and deleting history keeps the list', () => {
+  assert.deepEqual(starterHabits(['journal', 'meditate']).map(h => h.id), ['noCaffeine', 'noScreens']);
+  const habits = [dayHabit('a', '2026-03-01'), dayHabit('gone', '2026-03-01', '2026-03-05'), ...starterHabits(['noScreens'])];
+  assert.deepEqual(restartHabits(habits, '2026-03-18').map(h => [h.id, h.added]),
+    [['a', '2026-03-18'], ['noCaffeine', ''], ['journal', ''], ['meditate', '']]);
 });
 
 test('habit links need five nights each way and a real difference', () => {
   const points = nights('2026-03-20', 11).map((p, i) => ({ ...p, sleepScore: i % 2 ? 75 : 85 }));
   const log: HabitLog = Object.fromEntries(points.map((p, i) => [p.date, i % 2 ? [] : ['journal']]));
   const opened = points.map(p => p.date);
-  const links = habitLinks(points, log, opened);
+  const habits = starterHabits();
+  const links = habitLinks(points, log, opened, habits);
   assert.equal(links.length, 1);
   assert.deepEqual([links[0].habit.id, links[0].withScore, links[0].withoutScore], ['journal', 85, 75]);
-  assert.equal(habitLinks(points, log, opened, ['journal']).length, 0);
-  assert.equal(habitLinks(points.slice(0, 9), log, opened).length, 0);
-  assert.equal(habitLinks(points.map(p => ({ ...p, sleepScore: 80 })), log, opened).length, 0);
+  assert.equal(habitLinks(points, log, opened, starterHabits(['journal'])).length, 0);
+  assert.equal(habitLinks(points.slice(0, 9), log, opened, habits).length, 0);
+  assert.equal(habitLinks(points.map(p => ({ ...p, sleepScore: 80 })), log, opened, habits).length, 0);
+  // One of your own, added too recently: earlier nights are not nights without it
+  const own = (added: string): Habit[] => [{ id: 'journal', kind: 'night', label: 'Read', added }];
+  assert.match(adviceFor(points, points[10].date, habitLinks(points, log, opened, own(''))).text, /ticked “Read”/);
+  assert.equal(habitLinks(points, log, opened, own(points[4].date)).length, 0);
 });
 
 test('advice names a late night, and always has something to say', () => {

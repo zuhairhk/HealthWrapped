@@ -1,12 +1,26 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { colors, radii, s } from '../utils/theme';
 
-export function Card({ title, note, children }: { title?: string; note?: string; children: React.ReactNode }) {
+interface Props {
+  title?: string;
+  action?: { label: string; onPress: () => void };
+  children: React.ReactNode;
+}
+
+export function Card({ title, action, children }: Props) {
   return (
     <View style={styles.card}>
-      {title ? <Text style={styles.title} accessibilityRole="header">{title}</Text> : null}
-      {note ? <Text style={styles.note}>{note}</Text> : null}
+      {title ? (
+        <View style={styles.header}>
+          <Text style={styles.title} accessibilityRole="header">{title}</Text>
+          {action && (
+            <TouchableOpacity onPress={action.onPress} hitSlop={12} accessibilityRole="button" accessibilityLabel={`${action.label} ${title}`}>
+              <Text style={styles.action}>{action.label}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      ) : null}
       {children}
     </View>
   );
@@ -14,6 +28,7 @@ export function Card({ title, note, children }: { title?: string; note?: string;
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radii.lg, padding: s.md, marginHorizontal: s.md, marginBottom: 12 },
-  title: { color: colors.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.2 },
-  note: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 2 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: s.md },
+  title: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.2 },
+  action: { color: colors.muted, fontSize: 15, fontWeight: '600' },
 });

@@ -5,7 +5,7 @@ import { syncReminders } from '../services/reminderService';
 import { useDailyHistory } from './DailyHistoryProvider';
 import { useDailyLog } from './DailyLogProvider';
 
-export function useReminders(onOpen: (tab: 'home' | 'sleep') => void) {
+export function useReminders(onOpen: () => void) {
   const { points, today, loading } = useDailyHistory();
   const { reminders, ready } = useDailyLog();
 
@@ -26,7 +26,7 @@ export function useReminders(onOpen: (tab: 'home' | 'sleep') => void) {
   useEffect(() => {
     const open = (response: Notifications.NotificationResponse | null) => {
       if (!response) return;
-      onOpen(response.notification.request.identifier.startsWith('morning-') ? 'home' : 'sleep');
+      onOpen();
       Notifications.clearLastNotificationResponse();
     };
     open(Notifications.getLastNotificationResponse());

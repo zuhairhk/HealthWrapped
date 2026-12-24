@@ -129,17 +129,6 @@ export function generateInsights(
     });
   }
 
-  // Sleep
-  const sleepPts = points.filter(p => p.sleepHours != null && (p.sleepHours ?? 0) > 0);
-  if (sleepPts.length > 0) {
-    const avg = sleepPts.reduce((s, p) => s + (p.sleepHours ?? 0), 0) / sleepPts.length;
-    insights.push({
-      id: 'sleep',
-      icon: 'moon-outline', tint: '#BF5AF2',
-      text: `You averaged ${avg.toFixed(1)} hours of sleep per night`,
-    });
-  }
-
   // Streak
   if (extra.longestStreak > 1) {
     insights.push({
@@ -191,13 +180,10 @@ export function calculatePeriodSummary(
   points: DailyDataPoint[],
   prevPoints: DailyDataPoint[],
   workouts: WorkoutSample[],
-  prevWorkouts: WorkoutSample[],
   period: RecapPeriod,
-  range: DateRange,
-  totalFlights = 0
+  range: DateRange
 ): PeriodSummary {
   const totalSteps = Math.round(points.reduce((s, p) => s + p.steps, 0));
-  const totalCals = points.reduce((s, p) => s + p.activeCalories, 0);
   const totalDist = points.reduce((s, p) => s + p.distanceKm, 0);
   const totalExercise = points.reduce((s, p) => s + p.exerciseMinutes, 0);
 
@@ -205,11 +191,6 @@ export function calculatePeriodSummary(
   const avgDailySteps = daysWithSteps.length > 0
     ? Math.round(totalSteps / daysWithSteps.length)
     : 0;
-
-  const sleepPts = points.filter(p => p.sleepHours != null && (p.sleepHours ?? 0) > 0);
-  const avgSleep = sleepPts.length > 0
-    ? parseFloat((sleepPts.reduce((s, p) => s + (p.sleepHours ?? 0), 0) / sleepPts.length).toFixed(1))
-    : null;
 
   const rhrPts = points.filter(p => p.restingHR != null);
   const avgRHR = rhrPts.length > 0
@@ -235,17 +216,9 @@ export function calculatePeriodSummary(
 
   // Change percentages
   const prevSteps = prevPoints.reduce((s, p) => s + p.steps, 0);
-  const prevCals = prevPoints.reduce((s, p) => s + p.activeCalories, 0);
   const stepsChangePercent = prevSteps > 0
     ? parseFloat((((totalSteps - prevSteps) / prevSteps) * 100).toFixed(1))
     : null;
-  const caloriesChangePercent = prevCals > 0
-    ? parseFloat((((totalCals - prevCals) / prevCals) * 100).toFixed(1))
-    : null;
-  const workoutsChangePercent = prevWorkouts.length > 0
-    ? parseFloat((((workouts.length - prevWorkouts.length) / prevWorkouts.length) * 100).toFixed(1))
-    : null;
-
   const insights = generateInsights(points, workouts, period, { stepsChangePercent, longestStreak });
 
   return {
@@ -257,21 +230,13 @@ export function calculatePeriodSummary(
     totalSteps,
     avgDailySteps,
     totalDistanceKm: parseFloat(totalDist.toFixed(1)),
-    totalActiveCalories: Math.round(totalCals),
     totalExerciseMinutes: Math.round(totalExercise),
     totalWorkouts: workouts.length,
-    totalFlights: Math.round(totalFlights),
-    avgSleepHours: avgSleep,
-    sleepScore: sleepPts.length > 0
-      ? Math.round(sleepPts.reduce((sum, p) => sum + (p.sleepScore ?? 0), 0) / sleepPts.length)
-      : null,
     avgRestingHR: avgRHR,
     bestStepDay: bestPt ? { date: bestPt.date, steps: Math.round(bestPt.steps) } : null,
     longestWorkout,
     insights,
     stepsChangePercent,
-    caloriesChangePercent,
-    workoutsChangePercent,
   };
 }
 

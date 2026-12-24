@@ -20,17 +20,12 @@ export function useRecapData(period: RecapPeriod, year: number): PeriodSummary {
 
   return useMemo(() => {
     const { range, prev } = ranges;
-    const inRange = (start: Date, end: Date) =>
-      workouts.filter(w => { const t = new Date(w.startDate); return t >= start && t <= end; });
-    const current = filterToRange(points, range.start, range.end);
     return calculatePeriodSummary(
-      current,
+      filterToRange(points, range.start, range.end),
       filterToRange(points, prev.start, prev.end),
-      inRange(range.start, range.end),
-      inRange(prev.start, prev.end),
+      workouts.filter(w => { const t = new Date(w.startDate); return t >= range.start && t <= range.end; }),
       period,
-      range,
-      current.reduce((sum, p) => sum + (p.flights ?? 0), 0)
+      range
     );
   }, [ranges, points, workouts, period]);
 }

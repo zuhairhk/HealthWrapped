@@ -1,18 +1,22 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
-import { HabitId, ReminderSettings } from '../types/health';
-import { HabitLog } from '../utils/habits';
-import { deleteHabitHistory, getHabitLog, getSettings, recordOpenDay, saveHabits, saveSettings } from '../utils/storage';
+import { ReminderSettings } from '../types/health';
+import { addHabit, Habit, HabitKind, HabitLog, removeHabit, restartHabits } from '../utils/habits';
+import { localDateKey } from '../utils/localDate';
+import { deleteHabitHistory, getHabitLog, getHabits, getSettings, recordOpenDay, saveHabitLog, saveHabits, saveSettings } from '../utils/storage';
+
+type Logs = Record<HabitKind, HabitLog>;
 
 // What the user tells Tempo, as opposed to what Apple Health does
 interface LogContext {
-  log: HabitLog;
+  habits: Habit[]; // includes removed ones, which past days still need
+  logs: Logs;
   openDays: string[];
-  hiddenHabits: HabitId[];
   reminders: ReminderSettings;
   ready: boolean;
-  setHabits: (date: string, habits: HabitId[]) => void;
-  setHabitHidden: (id: HabitId, hidden: boolean) => void;
+  toggle: (habit: Habit, date: string) => void;
+  add: (kind: HabitKind, label: string, date: string) => void;
+  remove: (id: string, date: string) => void;
   setReminder: (key: keyof ReminderSettings, on: boolean) => void;
   deleteHistory: () => Promise<void>;
 }
@@ -26,16 +30,16 @@ export function useDailyLog(): LogContext {
 }
 
 export function DailyLogProvider({ children }: { children: React.ReactNode }) {
-  const [log, setLog] = useState<HabitLog>({});
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [logs, setLogs] = useState<Logs>({ day: {}, night: {} });
   const [openDays, setOpenDays] = useState<string[]>([]);
-  const [hiddenHabits, setHidden] = useState<HabitId[]>([]);
   const [reminders, setReminders] = useState<ReminderSettings>({ windDown: false, caffeine: false, morningScore: false });
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    Promise.all([getHabitLog(), getSettings()]).then(([savedLog, settings]) => {
-      setLog(savedLog);
-      setHidden(settings.hiddenHabits);
+    Promise.all([getHabits(), getHabitLog('day'), getHabitLog('night'), getSettings()]).then(([saved, day, night, settings]) => {
+      setHabits(saved);
+      setLogs({ day, night });
       setReminders(settings.reminders);
       setReady(true);
     });
@@ -49,18 +53,31 @@ export function DailyLogProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, []);
 
-  const setHabits = useCallback((date: string, habits: HabitId[]) => {
-    setLog(prev => ({ ...prev, [date]: habits }));
-    saveHabits(date, habits);
+  const toggle = useCallback(({ id, kind }: Habit, date: string) => {
+    setLogs(prev => {
+      const done = prev[kind][date] ?? [];
+      const log = { ...prev[kind], [date]: done.includes(id) ? done.filter(h => h !== id) : [...done, id] };
+      saveHabitLog(kind, log);
+      return { ...prev, [kind]: log };
+    });
   }, []);
 
-  const setHabitHidden = useCallback((id: HabitId, hidden: boolean) => {
-    setHidden(prev => {
-      const next = hidden ? [...prev.filter(h => h !== id), id] : prev.filter(h => h !== id);
-      saveSettings({ hiddenHabits: next });
+  const changeHabits = useCallback((change: (habits: Habit[]) => Habit[]) => {
+    setHabits(prev => {
+      const next = change(prev);
+      saveHabits(next);
       return next;
     });
   }, []);
+
+  const add = useCallback((kind: HabitKind, label: string, date: string) => {
+    const id = `habit-${Date.now()}`;
+    changeHabits(prev => addHabit(prev, kind, label, date, id));
+  }, [changeHabits]);
+
+  const remove = useCallback((id: string, date: string) => {
+    changeHabits(prev => removeHabit(prev, id, date));
+  }, [changeHabits]);
 
   const setReminder = useCallback((key: keyof ReminderSettings, on: boolean) => {
     setReminders(prev => {
@@ -72,13 +89,14 @@ export function DailyLogProvider({ children }: { children: React.ReactNode }) {
 
   const deleteHistory = useCallback(async () => {
     await deleteHabitHistory();
-    setLog({});
+    setLogs({ day: {}, night: {} });
+    changeHabits(prev => restartHabits(prev, localDateKey(new Date())));
     setOpenDays(await recordOpenDay());
-  }, []);
+  }, [changeHabits]);
 
   const value = useMemo(
-    () => ({ log, openDays, hiddenHabits, reminders, ready, setHabits, setHabitHidden, setReminder, deleteHistory }),
-    [log, openDays, hiddenHabits, reminders, ready, setHabits, setHabitHidden, setReminder, deleteHistory]
+    () => ({ habits, logs, openDays, reminders, ready, toggle, add, remove, setReminder, deleteHistory }),
+    [habits, logs, openDays, reminders, ready, toggle, add, remove, setReminder, deleteHistory]
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

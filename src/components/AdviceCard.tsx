@@ -6,20 +6,22 @@ import { colors, radii, s } from '../utils/theme';
 import { Icon } from './Icon';
 
 export function AdviceCard({ advice, onOpenLesson }: { advice: Advice; onOpenLesson: (id: LessonId) => void }) {
+  const { lesson } = advice;
   return (
     <TouchableOpacity
       style={styles.card}
-      onPress={() => onOpenLesson(advice.lesson)}
+      onPress={lesson && (() => onOpenLesson(lesson))}
+      disabled={!lesson}
       activeOpacity={0.8}
-      accessibilityRole="button"
+      accessibilityRole={lesson ? 'button' : 'text'}
       accessibilityLabel={`${advice.title}. ${advice.text}`}
-      accessibilityHint="Opens the science behind this"
+      accessibilityHint={lesson && 'Opens the science behind this'}
     >
       <Icon name={advice.icon} size={22} color={colors.text} />
       <View style={styles.body}>
         <Text style={styles.title}>{advice.title}</Text>
         <Text style={styles.text}>{advice.text}</Text>
-        <Text style={styles.why}>Why it matters</Text>
+        {lesson && <Text style={styles.why}>Why it matters</Text>}
       </View>
     </TouchableOpacity>
   );

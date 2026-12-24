@@ -7,15 +7,17 @@ interface Props {
   title: string;
   subtitle?: string;
   onOpenSettings: () => void;
+  children?: React.ReactNode; // controls beside the settings button
 }
 
-export function ScreenHeader({ title, subtitle, onOpenSettings }: Props) {
+export function ScreenHeader({ title, subtitle, onOpenSettings, children }: Props) {
   return (
     <View style={styles.row}>
       <View style={styles.textBlock}>
         <Text style={styles.title} accessibilityRole="header">{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
+      {children}
       <TouchableOpacity
         onPress={onOpenSettings}
         style={styles.settings}

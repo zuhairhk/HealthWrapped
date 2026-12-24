@@ -1,13 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, StatusBar, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as ScreenOrientation from 'expo-screen-orientation';
-import { Icon } from '../components/Icon';
+import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { LandscapePage } from '../components/LandscapePage';
 import { LineChart } from '../components/LineChart';
 import { RangeControl } from '../components/RangeControl';
 import { useDailyHistory } from '../hooks/DailyHistoryProvider';
 import { parseLocalDate } from '../utils/localDate';
-import { colors, s } from '../utils/theme';
+import { colors } from '../utils/theme';
 import { BucketSize, buildTrend, rangeStart, TrendMetric, TrendRange, trendPointLabel } from '../utils/trends';
 
 interface Props {
@@ -29,13 +27,7 @@ export function TrendDetailScreen({ metric, initialRange, onClose }: Props) {
   const { points, today, loadBackTo, loadingOlder } = useDailyHistory();
   const [range, setRange] = useState(initialRange);
   const [selected, setSelected] = useState<number | null>(null);
-  const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-
-  useEffect(() => {
-    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
-    return () => { ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {}); };
-  }, []);
 
   useEffect(() => {
     setSelected(null);
@@ -65,17 +57,9 @@ export function TrendDetailScreen({ metric, initialRange, onClose }: Props) {
     : `Average per ${metric.total ? trend.bucket : metric.key.startsWith('sleep') ? 'night' : 'day'}`;
 
   return (
-    <View
-      style={[styles.container, {
-        paddingTop: Math.max(insets.top, 14),
-        paddingBottom: Math.max(insets.bottom, 10),
-        paddingLeft: Math.max(insets.left, s.lg),
-        paddingRight: Math.max(insets.right, s.lg),
-      }]}
-      accessibilityViewIsModal
-    >
-      <StatusBar hidden />
-      <View style={styles.header}>
+    <LandscapePage
+      onClose={onClose}
+      header={<>
         <View style={styles.headText}>
           <Text style={styles.title}>{metric.title}</Text>
           <View style={styles.valueRow}>
@@ -85,10 +69,8 @@ export function TrendDetailScreen({ metric, initialRange, onClose }: Props) {
         </View>
         {loadingOlder && <ActivityIndicator color={colors.text} />}
         <View style={styles.range}><RangeControl range={range} onChange={setRange} /></View>
-        <TouchableOpacity onPress={onClose} style={styles.close} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
-          <Icon name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
-      </View>
+      </>}
+    >
       <LineChart
         values={values}
         height={Math.max(120, height - 150)}
@@ -99,18 +81,15 @@ export function TrendDetailScreen({ metric, initialRange, onClose }: Props) {
         onSelect={setSelected}
         accessibilityLabel={`${metric.title}. ${headline}, ${caption}`}
       />
-    </View>
+    </LandscapePage>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { ...StyleSheet.absoluteFill, backgroundColor: colors.card, zIndex: 20 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: s.md, marginBottom: 12 },
   headText: { flex: 1 },
   title: { color: colors.muted, fontSize: 13, fontWeight: '700' },
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
   value: { color: colors.text, fontSize: 28, fontWeight: '900', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   caption: { flexShrink: 1, color: colors.muted, fontSize: 13 },
   range: { width: 260 },
-  close: { padding: 4 },
 });

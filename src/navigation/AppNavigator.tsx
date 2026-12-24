@@ -6,6 +6,7 @@ import { HomeScreen } from '../screens/HomeScreen';
 import { TrendsScreen } from '../screens/TrendsScreen';
 import { SleepScreen } from '../screens/SleepScreen';
 import { TrendDetailScreen } from '../screens/TrendDetailScreen';
+import { StageDetailScreen } from '../screens/StageDetailScreen';
 import { WorkoutsScreen } from '../screens/WorkoutsScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { LearnScreen } from '../screens/LearnScreen';
@@ -17,6 +18,7 @@ import { useHealthDataCheck } from '../hooks/useHealthDataCheck';
 import { useReminders } from '../hooks/useReminders';
 import { getSettings, saveSettings } from '../utils/storage';
 import { LessonId } from '../utils/lessons';
+import { SleepNight } from '../utils/sleep';
 import { colors, s } from '../utils/theme';
 import { TrendMetric, TrendRange } from '../utils/trends';
 import { Icon } from '../components/Icon';
@@ -78,13 +80,15 @@ function Tabs({ onResetOnboarding }: { onResetOnboarding: () => void }) {
   const [sheet, setSheet] = useState<Sheet>(null);
   const [settingsVersion, setSettingsVersion] = useState(0);
   const [trend, setTrend] = useState<{ metric: TrendMetric; range: TrendRange } | null>(null);
-
+  const [stages, setStages] = useState<SleepNight | null>(null);
   const [lesson, setLesson] = useState<LessonId | null>(null);
 
-  const openFromReminder = useCallback((next: Tab) => {
+  // Every reminder is about sleep
+  const openFromReminder = useCallback(() => {
     setSheet(null);
     setTrend(null);
-    setTab(next);
+    setStages(null);
+    setTab('sleep');
   }, []);
   useReminders(openFromReminder);
 
@@ -100,7 +104,7 @@ function Tabs({ onResetOnboarding }: { onResetOnboarding: () => void }) {
   const renderScreen = () => {
     switch (tab) {
       case 'home':
-        return <HomeScreen onOpenSettings={openSettings} onOpenSleep={() => setTab('sleep')} onOpenLesson={openLesson} settingsVersion={settingsVersion} />;
+        return <HomeScreen onOpenSettings={openSettings} settingsVersion={settingsVersion} />;
       case 'trends':
         return (
           <TrendsScreen
@@ -110,7 +114,7 @@ function Tabs({ onResetOnboarding }: { onResetOnboarding: () => void }) {
           />
         );
       case 'sleep':
-        return <SleepScreen onOpenSettings={openSettings} onOpenTrend={openTrend} onOpenLesson={openLesson} />;
+        return <SleepScreen onOpenSettings={openSettings} onOpenTrend={openTrend} onOpenStages={setStages} onOpenLesson={openLesson} />;
     }
   };
 
@@ -134,8 +138,8 @@ function Tabs({ onResetOnboarding }: { onResetOnboarding: () => void }) {
         <LearnScreen initial={lesson} onClose={close} />
       </Modal>
 
-      {/* Not a Modal: those decide their own orientation, and this one turns to landscape */}
       {trend && <TrendDetailScreen metric={trend.metric} initialRange={trend.range} onClose={() => setTrend(null)} />}
+      {stages && <StageDetailScreen night={stages} onClose={() => setStages(null)} />}
     </View>
   );
 }

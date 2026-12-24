@@ -44,24 +44,6 @@ export function HighlightCarousel({ summary, grid = false }: Props) {
     });
   }
 
-  if (summary.totalActiveCalories > 0) {
-    cards.push({
-      icon: 'flame-outline',
-      tint: colors.red,
-      value: formatNumber(summary.totalActiveCalories),
-      label: 'Total calories',
-    });
-  }
-
-  if (summary.avgSleepHours !== null && summary.avgSleepHours > 0) {
-    cards.push({
-      icon: 'moon-outline',
-      tint: colors.purple,
-      value: `${summary.avgSleepHours.toFixed(1)}h`,
-      label: 'Avg sleep',
-    });
-  }
-
   if (summary.totalDistanceKm > 0) {
     cards.push({
       icon: 'navigate-outline',

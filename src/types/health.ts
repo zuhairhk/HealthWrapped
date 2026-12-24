@@ -121,11 +121,8 @@ export interface AppSettings {
   selectedYear: number;
   lastRefreshed?: string;
   stepGoals: StepGoals;
-  hiddenHabits: HabitId[];
   reminders: ReminderSettings;
 }
-
-export type HabitId = 'journal' | 'meditate' | 'noCaffeine' | 'noScreens';
 
 export interface ReminderSettings {
   windDown: boolean;
@@ -169,17 +166,11 @@ export interface PeriodSummary {
   totalSteps: number;
   avgDailySteps: number;
   totalDistanceKm: number;
-  totalActiveCalories: number;
   totalExerciseMinutes: number;
   totalWorkouts: number;
-  totalFlights: number;
-  avgSleepHours: number | null;
-  sleepScore: number | null; // 0-100
   avgRestingHR: number | null;
   bestStepDay: { date: string; steps: number } | null;
   longestWorkout: WorkoutSample | null;
   insights: Insight[];
   stepsChangePercent: number | null;
-  caloriesChangePercent: number | null;
-  workoutsChangePercent: number | null;
 }
