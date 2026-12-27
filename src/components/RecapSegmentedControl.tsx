@@ -43,7 +43,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 3,
     marginHorizontal: s.md,
-    marginBottom: s.md,
+    marginBottom: s.sm,
   },
   option: {
     flex: 1,

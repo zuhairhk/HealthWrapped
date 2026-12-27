@@ -166,16 +166,31 @@ for (const [period, days] of [['week', 7], ['month', 30]] as const) {
   });
 }
 
+test('going back a period lands right before the one after it, across clock changes', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 27, 12, 0) });
+  for (const [period, days] of [['week', 7], ['month', 30]] as const) {
+    for (let back = 1; back <= 60; back++) {
+      const range = getDateRangeForPeriod(period, back);
+      const after = getDateRangeForPeriod(period, back - 1);
+      assert.equal(localDateKey(range.end), localDateKey(new Date(after.start.getTime() - 1)));
+      assert.equal(Math.round((range.end.getTime() - range.start.getTime()) / 86400000), days);
+    }
+  }
+  assert.equal(getDateRangeForPeriod('week').label, 'Last 7 days');
+  assert.equal(getDateRangeForPeriod('week', 1).label, 'Dec 14 \u2013 Dec 20');
+  assert.equal(getDateRangeForPeriod('year', 1).label, '2025');
+});
+
 test('a year in progress compares with the same part of last year', t => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 10, 1, 12, 0) });
-  const prev = getPreviousDateRange('year', getDateRangeForPeriod('year', 2026));
+  const prev = getPreviousDateRange('year', getDateRangeForPeriod('year'));
   assert.equal(localDateKey(prev.start), '2025-01-01');
   assert.equal(localDateKey(prev.end), '2025-11-01');
 });
 
 test('a finished year compares with all of the year before', t => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 10, 1, 12, 0) });
-  const prev = getPreviousDateRange('year', getDateRangeForPeriod('year', 2025));
+  const prev = getPreviousDateRange('year', getDateRangeForPeriod('year', 1));
   assert.equal(localDateKey(prev.start), '2024-01-01');
   assert.equal(localDateKey(prev.end), '2024-12-31');
 });

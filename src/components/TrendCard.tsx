@@ -1,6 +1,8 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useDailyLog } from '../hooks/DailyLogProvider';
 import { DailyDataPoint } from '../types/health';
+import { colourFor } from '../utils/colours';
 import { buildTrend, TrendMetric, TrendRange } from '../utils/trends';
 import { colors, radii, s } from '../utils/theme';
 import { Icon } from './Icon';
@@ -15,6 +17,7 @@ interface Props {
 }
 
 export function TrendCard({ metric, range, points, today, onOpen }: Props) {
+  const { colours } = useDailyLog();
   const trend = useMemo(() => buildTrend(points, metric, range, today), [points, metric, range, today]);
   const values = useMemo(() => trend.points.map(p => p.value), [trend]);
   const per = metric.total ? `average per ${trend.bucket}` : metric.key.startsWith('sleep') ? 'average per night' : 'average per day';
@@ -38,7 +41,7 @@ export function TrendCard({ metric, range, points, today, onOpen }: Props) {
       {average ? (
         <>
           <Text style={styles.value}>{average}<Text style={styles.per}>  {per}</Text></Text>
-          <LineChart values={values} height={84} accessibilityLabel={`${metric.title} line graph`} />
+          <LineChart color={colourFor(colours.charts).strong} values={values} height={84} accessibilityLabel={`${metric.title} line graph`} />
         </>
       ) : (
         <Text style={styles.empty}>Nothing recorded in this period</Text>

@@ -97,7 +97,6 @@ export function filterToRange(
 export function generateInsights(
   points: DailyDataPoint[],
   workouts: WorkoutSample[],
-  period: RecapPeriod,
   extra: {
     stepsChangePercent: number | null;
     longestStreak: number;
@@ -121,11 +120,10 @@ export function generateInsights(
 
   // Workout count
   if (workouts.length > 0) {
-    const periodWord = period === 'week' ? 'week' : period === 'month' ? 'month' : 'year';
     insights.push({
       id: 'workout_count',
       icon: 'barbell-outline', tint: '#7C6CFF',
-      text: `You completed ${workouts.length} workout${workouts.length !== 1 ? 's' : ''} this ${periodWord}`,
+      text: `You completed ${workouts.length} workout${workouts.length !== 1 ? 's' : ''}`,
     });
   }
 
@@ -219,14 +217,13 @@ export function calculatePeriodSummary(
   const stepsChangePercent = prevSteps > 0
     ? parseFloat((((totalSteps - prevSteps) / prevSteps) * 100).toFixed(1))
     : null;
-  const insights = generateInsights(points, workouts, period, { stepsChangePercent, longestStreak });
+  const insights = generateInsights(points, workouts, { stepsChangePercent, longestStreak });
 
   return {
     period,
     startDate: range.start,
     endDate: range.end,
     label: range.label,
-    dateRangeLabel: range.dateRangeLabel,
     totalSteps,
     avgDailySteps,
     totalDistanceKm: parseFloat(totalDist.toFixed(1)),

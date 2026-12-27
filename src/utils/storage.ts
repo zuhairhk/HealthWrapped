@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppSettings, YearlySummary } from '../types/health';
-import { Habit, HabitKind, HabitLog, starterHabits } from './habits';
+import { Habit, HabitLog, StatusLog, starterHabits, statusesFromTicks } from './habits';
 import { localDateKey } from './localDate';
+import { readReminders } from './reminders';
 import { isYearlySummaryFresh } from './summaryCalculations';
 
 const KEYS = {
@@ -9,7 +10,9 @@ const KEYS = {
   summary: (year: number) => `yearly_summary_v4_${year}`, // v4: nights no longer include naps
   history: 'recap_history_v1',
   habits: 'habits',
-  log: { night: 'habit_log', day: 'habit_log_day' } as Record<HabitKind, string>,
+  nightLog: 'habit_log',
+  dayLog: 'habit_status',
+  dayTicks: 'habit_log_day', // daily habits before Partial and Missed
   openDays: 'open_days',
   morningHandled: 'morning_handled',
 };
@@ -25,7 +28,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   mockMode: true,
   selectedYear: new Date().getFullYear(),
   stepGoals: DEFAULT_STEP_GOALS,
-  reminders: { windDown: false, caffeine: false, morningScore: false },
+  reminders: [],
+  habitColour: 'green',
+  chartColour: 'black',
 };
 
 export async function getSettings(): Promise<AppSettings> {
@@ -37,7 +42,7 @@ export async function getSettings(): Promise<AppSettings> {
       ...DEFAULT_SETTINGS,
       ...parsed,
       stepGoals: { ...DEFAULT_STEP_GOALS, ...(parsed.stepGoals ?? {}) },
-      reminders: { ...DEFAULT_SETTINGS.reminders, ...(parsed.reminders ?? {}) },
+      reminders: readReminders(parsed.reminders),
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -84,8 +89,12 @@ export async function getHabits(): Promise<Habit[]> {
 }
 export const saveHabits = (habits: Habit[]) => AsyncStorage.setItem(KEYS.habits, JSON.stringify(habits));
 
-export const getHabitLog = (kind: HabitKind) => readJson<HabitLog>(KEYS.log[kind], {});
-export const saveHabitLog = (kind: HabitKind, log: HabitLog) => AsyncStorage.setItem(KEYS.log[kind], JSON.stringify(log));
+export const getNightLog = () => readJson<HabitLog>(KEYS.nightLog, {});
+export const saveNightLog = (log: HabitLog) => AsyncStorage.setItem(KEYS.nightLog, JSON.stringify(log));
+
+export const getDayLog = async (): Promise<StatusLog> =>
+  (await readJson<StatusLog | null>(KEYS.dayLog, null)) ?? statusesFromTicks(await readJson<HabitLog>(KEYS.dayTicks, {}));
+export const saveDayLog = (log: StatusLog) => AsyncStorage.setItem(KEYS.dayLog, JSON.stringify(log));
 
 export async function recordOpenDay(): Promise<string[]> {
   const today = localDateKey(new Date());
@@ -101,7 +110,7 @@ export const getMorningHandled = () => readJson<string | null>(KEYS.morningHandl
 export const setMorningHandled = (date: string) => AsyncStorage.setItem(KEYS.morningHandled, JSON.stringify(date));
 
 export async function deleteHabitHistory(): Promise<void> {
-  await AsyncStorage.multiRemove([KEYS.log.night, KEYS.log.day, KEYS.openDays]);
+  await AsyncStorage.multiRemove([KEYS.nightLog, KEYS.dayLog, KEYS.dayTicks, KEYS.openDays]);
 }
 
 // Habits and check-ins can't be rebuilt from Apple Health, so they stay

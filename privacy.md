@@ -26,11 +26,11 @@ Tempo has no user accounts, no sign-up, no analytics SDKs, and no third-party tr
 
 Summaries computed from your health data are cached locally on your device only, and can be deleted at any time via Settings > Clear Cached Data inside the app, or by deleting the app.
 
-The habits you add, your check-ins and the days you opened Tempo are also stored only on your device. They are never sent anywhere. Check-ins and opened days can be deleted via Settings > Delete Habit History. To stop tracking a habit, tap Edit on its card. Deleting the app removes everything.
+The habits you add, your check-ins and the days you opened Tempo are also stored only on your device. They are never sent anywhere. Check-ins and opened days can be deleted via Settings > Delete Habit History. To delete a daily habit and its history, tap Remove on its card in the Habits tab. To stop tracking a bedtime habit, tap Edit on its card in the Sleep tab. Reminders you write are stored on your device too. Deleting the app removes everything.
 
 ## Notifications
 
-Reminders are optional and off until you turn them on. They are created on your iPhone, not sent from a server. The morning reminder can show your Sleep Score on your lock screen. If you turn it on, iOS may wake Tempo in the background to read new sleep data from Apple Health, on your device only.
+Reminders are optional, and there are none until you add them. They are created on your iPhone, not sent from a server. The morning reminder can show your Sleep Score on your lock screen. If you add it, iOS may wake Tempo in the background to read new sleep data from Apple Health, on your device only.
 
 ## Revoking access
 

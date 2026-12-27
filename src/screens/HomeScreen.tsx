@@ -14,9 +14,9 @@ import { useDailyHistory } from '../hooks/DailyHistoryProvider';
 import { useRecapData } from '../hooks/useRecapData';
 import { getSettings, DEFAULT_STEP_GOALS } from '../utils/storage';
 import { colors, s } from '../utils/theme';
-import { HabitCheckIn } from '../components/HabitCheckIn';
+import { DateNav } from '../components/DateNav';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { TodayStepsCard } from '../components/TodayStepsCard';
+import { DayStepsCard } from '../components/DayStepsCard';
 import { RecapSegmentedControl } from '../components/RecapSegmentedControl';
 import { HeroRecapCard } from '../components/HeroRecapCard';
 import { InsightCard } from '../components/InsightCard';
@@ -30,12 +30,12 @@ interface Props {
 
 export function HomeScreen({ onOpenSettings, settingsVersion }: Props) {
   const [period, setPeriod] = useState<RecapPeriod>('week');
-  const [year, setYear] = useState(new Date().getFullYear());
+  const [back, setBack] = useState(0); // periods before the current one
   const [showInsights, setShowInsights] = useState(false);
   const [stepGoals, setStepGoals] = useState<StepGoals>(DEFAULT_STEP_GOALS);
 
-  const { points, focusDay, loading, refreshing, error, refresh } = useDailyHistory();
-  const periodSummary = useRecapData(period, year);
+  const { points, loading, refreshing, error, refresh } = useDailyHistory();
+  const periodSummary = useRecapData(period, back);
 
   useEffect(() => {
     getSettings().then(st => setStepGoals(st.stepGoals));
@@ -61,7 +61,6 @@ export function HomeScreen({ onOpenSettings, settingsVersion }: Props) {
     );
   }
 
-  const currentYear = new Date().getFullYear();
   const { insights } = periodSummary;
 
   return (
@@ -79,28 +78,19 @@ export function HomeScreen({ onOpenSettings, settingsVersion }: Props) {
         />
       }
     >
-      <ScreenHeader title={periodSummary.label} subtitle={periodSummary.dateRangeLabel} onOpenSettings={onOpenSettings}>
-        {period === 'year' && (
-          <View style={styles.years}>
-            <TouchableOpacity onPress={() => setYear(year - 1)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Previous year">
-              <Icon name="chevron-back" size={20} color={colors.text} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setYear(year + 1)}
-              disabled={year >= currentYear}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="Next year"
-            >
-              <Icon name="chevron-forward" size={20} color={year >= currentYear ? colors.faint : colors.text} />
-            </TouchableOpacity>
-          </View>
-        )}
-      </ScreenHeader>
-      <RecapSegmentedControl period={period} onChange={setPeriod} />
+      <ScreenHeader title="Activity" onOpenSettings={onOpenSettings} />
+      <RecapSegmentedControl period={period} onChange={p => { setPeriod(p); setBack(0); }} />
+      <View style={styles.dates}>
+        <DateNav
+          label={periodSummary.label}
+          unit={period}
+          labelWidth={200}
+          onBack={() => setBack(back + 1)}
+          onForward={back > 0 ? () => setBack(back - 1) : undefined}
+        />
+      </View>
       <HeroRecapCard summary={periodSummary} stepGoal={stepGoals[period]} />
-      <HabitCheckIn kind="day" date={focusDay} />
-      <TodayStepsCard />
+      <DayStepsCard />
 
       {/* Insights entry */}
       {insights.length > 0 && (
@@ -115,7 +105,7 @@ export function HomeScreen({ onOpenSettings, settingsVersion }: Props) {
           <View style={styles.insightsEntryBody}>
             <Text style={styles.insightsEntryTitle}>Your insights</Text>
             <Text style={styles.insightsEntrySub}>
-              {insights.length} takeaway{insights.length !== 1 ? 's' : ''} from this {period === 'year' ? 'year' : period === 'month' ? 'month' : 'week'}
+              {insights.length} takeaway{insights.length !== 1 ? 's' : ''}
             </Text>
           </View>
           <View style={styles.insightsEntryBadge}>
@@ -139,7 +129,7 @@ export function HomeScreen({ onOpenSettings, settingsVersion }: Props) {
         <View style={styles.sheetHeader}>
           <View>
             <Text style={styles.sheetTitle}>Insights</Text>
-            <Text style={styles.sheetSub}>{periodSummary.dateRangeLabel}</Text>
+            <Text style={styles.sheetSub}>{periodSummary.label}</Text>
           </View>
           <TouchableOpacity onPress={() => setShowInsights(false)} hitSlop={8}>
             <Text style={styles.sheetDone}>Done</Text>
@@ -196,7 +186,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontSize: 15,
   },
-  years: { flexDirection: 'row', gap: s.md },
+  dates: { alignItems: 'center', marginBottom: s.sm },
   insightsEntry: {
     flexDirection: 'row',
     alignItems: 'center',

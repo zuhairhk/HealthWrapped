@@ -8,9 +8,9 @@ import { useDailyLog } from './DailyLogProvider';
 
 export function useLastNight() {
   const { points, nights, focusDay } = useDailyHistory();
-  const { habits, logs, openDays } = useDailyLog();
+  const { habits, nightLog, openDays } = useDailyLog();
   return useMemo(() => {
-    const links = habitLinks(points, logs.night, openDays, habits);
+    const links = habitLinks(points, nightLog, openDays, habits);
     return {
       date: focusDay,
       night: points.find(p => p.date === focusDay),
@@ -20,5 +20,5 @@ export function useLastNight() {
       advice: adviceFor(points, focusDay, links),
       links,
     };
-  }, [points, nights, focusDay, habits, logs, openDays]);
+  }, [points, nights, focusDay, habits, nightLog, openDays]);
 }

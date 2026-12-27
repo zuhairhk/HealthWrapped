@@ -93,7 +93,7 @@ export function LineChart({
               {selected != null && marker && (
                 <Line x1={marker.x} x2={marker.x} y1={0} y2={height} stroke={colors.border} strokeWidth={1.5} />
               )}
-              {marker && <Circle cx={marker.x} cy={marker.y} r={5} fill={colors.volt} stroke={color} strokeWidth={2} />}
+              {marker && <Circle cx={marker.x} cy={marker.y} r={5} fill={color === colors.text ? colors.volt : colors.card} stroke={color} strokeWidth={2} />}
             </Svg>
             {formatScale && lastIndex >= 0 && (
               <View style={styles.scale}>

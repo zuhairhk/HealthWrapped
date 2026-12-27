@@ -5,6 +5,7 @@ import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { TrendsScreen } from '../screens/TrendsScreen';
 import { SleepScreen } from '../screens/SleepScreen';
+import { HabitsScreen } from '../screens/HabitsScreen';
 import { TrendDetailScreen } from '../screens/TrendDetailScreen';
 import { StageDetailScreen } from '../screens/StageDetailScreen';
 import { WorkoutsScreen } from '../screens/WorkoutsScreen';
@@ -24,13 +25,14 @@ import { TrendMetric, TrendRange } from '../utils/trends';
 import { Icon } from '../components/Icon';
 import { SheetPage } from '../components/SheetPage';
 
-type Tab = 'home' | 'trends' | 'sleep';
+type Tab = 'home' | 'trends' | 'sleep' | 'habits';
 type Sheet = 'settings' | 'workouts' | 'wrapped' | 'learn' | null;
 
 const TABS: { key: Tab; label: string; icon: string; iconActive: string }[] = [
   { key: 'home',   label: 'Home',   icon: 'home-outline',        iconActive: 'home' },
   { key: 'trends', label: 'Trends', icon: 'trending-up-outline', iconActive: 'trending-up' },
   { key: 'sleep',  label: 'Sleep',  icon: 'moon-outline',        iconActive: 'moon' },
+  { key: 'habits', label: 'Habits', icon: 'checkmark-circle-outline', iconActive: 'checkmark-circle' },
 ];
 
 function TabBar({ tab, setTab, onOpenWrapped }: { tab: Tab; setTab: (t: Tab) => void; onOpenWrapped: () => void }) {
@@ -115,6 +117,8 @@ function Tabs({ onResetOnboarding }: { onResetOnboarding: () => void }) {
         );
       case 'sleep':
         return <SleepScreen onOpenSettings={openSettings} onOpenTrend={openTrend} onOpenStages={setStages} onOpenLesson={openLesson} />;
+      case 'habits':
+        return <HabitsScreen onOpenSettings={openSettings} />;
     }
   };
 

@@ -10,12 +10,6 @@ interface Props {
   stepGoal: number;
 }
 
-function periodWord(summary: PeriodSummary): string {
-  if (summary.period === 'week') return 'this week';
-  if (summary.period === 'month') return 'last 30 days';
-  return `in ${summary.endDate.getFullYear()}`;
-}
-
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.stat}>
@@ -33,7 +27,7 @@ export function HeroRecapCard({ summary, stepGoal }: Props) {
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
-        <Text style={styles.eyebrow}>STEPS · {periodWord(summary).toUpperCase()}</Text>
+        <Text style={styles.eyebrow}>STEPS</Text>
         {change != null && (
           <View style={styles.changePill}>
             <Icon
@@ -91,6 +85,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 26, // the change pill comes and goes
     marginBottom: s.md,
   },
   eyebrow: {

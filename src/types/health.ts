@@ -1,3 +1,5 @@
+import type { ColourId } from '../utils/colours';
+
 export interface HealthSample {
   value: number;
   startDate: string;
@@ -121,13 +123,15 @@ export interface AppSettings {
   selectedYear: number;
   lastRefreshed?: string;
   stepGoals: StepGoals;
-  reminders: ReminderSettings;
+  reminders: Reminder[];
+  habitColour: ColourId;
+  chartColour: ColourId;
 }
 
-export interface ReminderSettings {
-  windDown: boolean;
-  caffeine: boolean;
-  morningScore: boolean;
+export interface Reminder {
+  id: string;    // a preset's id, or its own for one the user wrote
+  label: string;
+  time: number | null; // minutes after midnight, or null to follow their usual sleep times
 }
 
 export type RecapPeriod = 'week' | 'month' | 'year';
@@ -162,7 +166,6 @@ export interface PeriodSummary {
   startDate: Date;
   endDate: Date;
   label: string;
-  dateRangeLabel: string;
   totalSteps: number;
   avgDailySteps: number;
   totalDistanceKm: number;

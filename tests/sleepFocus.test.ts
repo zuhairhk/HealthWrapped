@@ -4,16 +4,17 @@ import { DailyDataPoint } from '../src/types/health';
 import { adviceFor } from '../src/utils/advice';
 import { LESSONS, lessonOfTheDay, yourNights } from '../src/utils/lessons';
 import {
-  activeHabits, addHabit, answeredNights, buildHeatmap, canAddHabit, Habit, habitLinks, HabitLog, removeHabit, restartHabits, starterHabits,
+  activeHabits, addHabit, answeredNights, canAddHabit, forgetHabit, gridDates, Habit, habitLinks, HabitLog, habitStreaks, removeHabit, restartHabits,
+  setStatus, starterHabits, statusesFromTicks, StatusLog,
 } from '../src/utils/habits';
 import { smoothPath, splitRuns } from '../src/utils/linePath';
 import { addDays, parseLocalDate } from '../src/utils/localDate';
 import { buildDailyPoints } from '../src/utils/periodSummary';
 import { recoveryFor, sleepDebt } from '../src/utils/recovery';
-import { isNightFinished, planReminders, usualTimes } from '../src/utils/reminders';
+import { isNightFinished, MAX_REMINDERS, planReminders, readReminders, reminderTime, saveReminder, usualTimes } from '../src/utils/reminders';
 import { buildSleepNights, RawSleepSample } from '../src/utils/sleep';
 import { clockDistance, scoreParts, totalScore, usualBedtime, withSleepScores } from '../src/utils/sleepScore';
-import { buildTodaySteps } from '../src/utils/todaySteps';
+import { buildDaySteps } from '../src/utils/daySteps';
 import { buildTrend, SLEEP_HOURS_METRIC, TREND_METRICS } from '../src/utils/trends';
 
 const CORE = 3, AWAKE = 2, ASLEEP = 1;
@@ -128,35 +129,51 @@ test('recovery follows the score and the debt', () => {
 
 const dayHabit = (id: string, added: string, removed?: string): Habit => ({ id, kind: 'day', label: id, added, removed });
 
-test('heat map shades by the share of habits done, and leaves untracked days blank', () => {
-  const today = '2026-03-18'; // Wednesday
-  const four = ['a', 'b', 'c', 'd'].map(id => dayHabit(id, '2026-03-16'));
-  const log: HabitLog = { '2026-03-16': ['a'], '2026-03-17': ['a', 'b', 'c'], '2026-03-18': ['a', 'b', 'c', 'd'] };
-  const weeks = buildHeatmap(four, log, today, 4);
-  assert.equal(weeks.length, 4);
-  const last = weeks[3];
-  assert.equal(last[3]?.date, today);
-  assert.deepEqual(last.map(d => d && [d.done, d.total, d.level]),
-    [[0, 0, 0], [1, 4, 1], [3, 4, 3], [4, 4, 4], null, null, null]);
-  // The same single tick is a full day when it is the only habit
-  assert.equal(buildHeatmap([dayHabit('a', '2026-03-16')], log, today, 1)[0][1]?.level, 4);
+test('any past day can be filled in, changed and cleared', () => {
+  let log: StatusLog = {};
+  log = setStatus(log, 'read', '2026-12-10', 'partial'); // before the habit was even added
+  log = setStatus(log, 'walk', '2026-12-10', 'done');
+  log = setStatus(log, 'read', '2026-12-10', 'done');
+  assert.deepEqual(log, { '2026-12-10': { walk: 'done', read: 'done' } });
+  assert.deepEqual(setStatus(log, 'read', '2026-12-10', null), { '2026-12-10': { walk: 'done' } });
+  assert.deepEqual(forgetHabit(log, 'walk'), { '2026-12-10': { read: 'done' } });
 });
 
-test('adding or removing a habit leaves past days as they were', () => {
-  const habits = [dayHabit('a', '2026-03-15'), dayHabit('old', '2026-03-15', '2026-03-17'), dayHabit('new', '2026-03-17')];
-  const log: HabitLog = { '2026-03-16': ['a', 'old'], '2026-03-17': ['a', 'old'] };
-  const week = buildHeatmap(habits, log, '2026-03-18', 1)[0];
-  assert.deepEqual([week[1]?.done, week[1]?.total], [2, 2]);
-  assert.deepEqual([week[2]?.done, week[2]?.total], [1, 2]); // 'old' no longer counts
+test('ticks from the last version become Done', () => {
+  assert.deepEqual(statusesFromTicks({ '2026-12-10': ['a', 'b'], '2026-12-11': [] }),
+    { '2026-12-10': { a: 'done', b: 'done' }, '2026-12-11': {} });
 });
 
-test('heat map has every day once across clock changes', () => {
+test('the grid is 40 days in a row, and pages back to reach older ones', () => {
   for (const today of ['2026-03-12', '2026-04-02', '2026-10-29', '2026-11-05']) {
-    const dates = buildHeatmap([], {}, today, 17).flat().filter(d => d !== null).map(d => d.date);
-    assert.equal(new Set(dates).size, dates.length);
-    assert.equal(dates[dates.length - 1], today);
+    const dates = gridDates(today, today);
+    assert.equal(dates.length, 40);
+    assert.equal(dates[39], today);
     assert.ok(dates.every((d, i) => i === 0 || addDays(dates[i - 1], 1) === d));
+    assert.deepEqual(gridDates(dates[0], today), dates);
+    const older = gridDates(addDays(dates[0], -1), today);
+    assert.equal(older[39], addDays(dates[0], -1));
   }
+});
+
+test('streaks: partial counts, a missed or blank day ends it, today still has time', () => {
+  const today = '2026-03-10';
+  const log = (statuses: Record<string, 'done' | 'partial' | 'missed'>): StatusLog =>
+    Object.fromEntries(Object.entries(statuses).map(([d, s]) => [`2026-03-${d}`, { a: s }]));
+  const of = (l: StatusLog) => { const { current, best } = habitStreaks(l, 'a', today); return [current, best]; };
+  assert.deepEqual(of({}), [0, 0]);
+  assert.deepEqual(of(log({ '07': 'done', '08': 'partial', '09': 'done' })), [3, 3]);
+  assert.deepEqual(of(log({ '07': 'done', '08': 'partial', '09': 'done', '10': 'done' })), [4, 4]);
+  assert.deepEqual(of(log({ '08': 'done', '09': 'done', '10': 'missed' })), [0, 2]);
+  assert.deepEqual(of(log({ '03': 'done', '04': 'done', '05': 'done', '06': 'missed', '09': 'done' })), [1, 3]);
+  assert.deepEqual(of(log({ '07': 'done', '08': 'done' })), [0, 2]);
+  assert.deepEqual(of({ '2026-03-09': { b: 'done' } }), [0, 0]);
+});
+
+test('removing a daily habit deletes it, so the name can be used again', () => {
+  const habits = [dayHabit('a', '2026-03-15'), ...starterHabits()];
+  assert.deepEqual(removeHabit(habits, 'a', '2026-03-18').map(h => h.id), starterHabits().map(h => h.id));
+  assert.equal(removeHabit(habits, 'journal', '2026-03-18').find(h => h.id === 'journal')?.removed, '2026-03-18');
 });
 
 test('habits: four at most, no blanks or repeats, each tracker separate', () => {
@@ -256,11 +273,11 @@ test('lines break at gaps and never overshoot the data', () => {
   assert.ok(Math.min(...ys) >= 0 && Math.max(...ys) <= 100);
 });
 
-const ALL_ON = { windDown: true, caffeine: true, morningScore: true };
+const ALL_ON = readReminders({ windDown: true, caffeine: true, morningScore: true });
 
 test('reminders use the usual bed and wake times', () => {
   const plan = planReminders(ALL_ON, { bedtime: -60, wake: 420 }, new Date(2026, 2, 17, 6, 0), false);
-  assert.deepEqual(plan.daily.map(d => [d.id, d.hour, d.minute]), [['wind-down', 22, 15], ['caffeine', 11, 45]]);
+  assert.deepEqual(plan.daily.map(d => [d.id, d.hour, d.minute]), [['windDown', 22, 15], ['caffeine', 11, 45]]);
   assert.equal(plan.morning.length, 14);
   assert.equal(plan.morning[0].id, 'morning-2026-03-17');
   assert.ok(plan.morning.every(m => m.date.getHours() === 7 && m.date.getMinutes() === 30));
@@ -270,8 +287,25 @@ test('a morning already handled or already past is not scheduled again', () => {
   const usual = { bedtime: -60, wake: 420 };
   assert.equal(planReminders(ALL_ON, usual, new Date(2026, 2, 17, 6, 0), true).morning[0].id, 'morning-2026-03-18');
   assert.equal(planReminders(ALL_ON, usual, new Date(2026, 2, 17, 9, 0), false).morning[0].id, 'morning-2026-03-18');
-  const off = planReminders({ windDown: false, caffeine: false, morningScore: false }, usual, new Date(), false);
+  const off = planReminders([], usual, new Date(), false);
   assert.equal(off.daily.length + off.morning.length, 0);
+});
+
+test('reminders keep a chosen time, and switches from the last version carry over', () => {
+  const usual = { bedtime: -60, wake: 420 };
+  assert.deepEqual(readReminders(undefined), []);
+  assert.deepEqual(readReminders({ windDown: false, caffeine: true, morningScore: false }).map(r => r.id), ['caffeine']);
+  const own = { id: 'own-1', label: 'Take magnesium', time: 21 * 60 + 5 };
+  let list = saveReminder(ALL_ON, own);
+  assert.deepEqual(readReminders(list), list);
+  list = saveReminder(list, { id: 'morningScore', label: 'Sleep Score', time: 540 });
+  assert.equal(list.length, 4);
+  const plan = planReminders(list, usual, new Date(2026, 2, 17, 6, 0), false);
+  assert.deepEqual(plan.daily.find(d => d.id === 'own-1'), { id: 'own-1', title: 'Take magnesium', body: '', hour: 21, minute: 5 });
+  assert.equal(plan.morning[0].date.getHours(), 9);
+  assert.equal(reminderTime({ id: 'windDown', label: '', time: null }, { bedtime: 30, wake: 420 }), 1425);
+  for (let i = 0; i < 20; i++) list = saveReminder(list, { ...own, id: `own-${i}` });
+  assert.equal(list.length, MAX_REMINDERS);
 });
 
 test('usual times fall back for new users', () => {
@@ -289,25 +323,34 @@ test('half a night does not send a morning score', () => {
 
 test('steps today run against an average day', () => {
   const at = (key: string, h: number) => { const d = parseLocalDate(key); d.setHours(h); return d; };
-  const t = buildTodaySteps([
+  const t = buildDaySteps([
     { start: at('2026-03-15', 9), value: 1000 }, { start: at('2026-03-15', 18), value: 3000 },
     { start: at('2026-03-16', 9), value: 3000 },
     { start: at('2026-03-17', 8), value: 500 },
   ], at('2026-03-17', 10));
-  assert.equal(t.today.length, 11);
-  assert.equal(t.today[10], 500);
+  assert.equal(t.day.length, 11);
+  assert.equal(t.day[10], 500);
   assert.equal(t.average[10], 2000);
   assert.equal(t.average[23], 3500);
   assert.equal(t.usualNow, 2000);
 });
 
+test('an earlier day shows all its hours against the days before it', () => {
+  const at = (d: string, h: number) => { const x = parseLocalDate(d); x.setHours(h); return x; };
+  const end = new Date(parseLocalDate('2026-03-17').getTime() - 1);
+  const t = buildDaySteps([{ start: at('2026-03-15', 9), value: 1000 }, { start: at('2026-03-16', 20), value: 3000 }], end);
+  assert.equal(t.day.length, 24);
+  assert.equal(t.day[23], 3000);
+  assert.equal(Math.round(t.usualNow!), 1000);
+});
+
 test('usual steps by now counts only the part of the hour gone by', () => {
   const at = (h: number, m = 0) => new Date(2026, 2, 17, h, m);
   const yesterday = new Date(2026, 2, 16, 9);
-  const t = buildTodaySteps([{ start: yesterday, value: 1000 }], at(9, 15));
+  const t = buildDaySteps([{ start: yesterday, value: 1000 }], at(9, 15));
   assert.equal(t.hourNow, 9.25);
   assert.equal(t.usualNow, 250);
-  assert.equal(buildTodaySteps([], at(9, 15)).usualNow, null);
+  assert.equal(buildDaySteps([], at(9, 15)).usualNow, null);
 });
 
 test('the score equals the sum of the parts shown', () => {

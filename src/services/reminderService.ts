@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { AppState } from 'react-native';
 import { SleepObserver } from '../../modules/sleep-observer';
 import { fetchSlice } from '../hooks/DailyHistoryProvider';
-import { DailyDataPoint, ReminderSettings } from '../types/health';
+import { DailyDataPoint, Reminder } from '../types/health';
 import { addDays, localDateKey, parseLocalDate } from '../utils/localDate';
 import { recoveryFor } from '../utils/recovery';
 import { isNightFinished, MORNING_PREFIX, planReminders, usualTimes } from '../utils/reminders';
@@ -29,10 +29,10 @@ export async function requestReminderPermission(): Promise<boolean> {
 }
 
 // Replaces everything scheduled with what the settings and usual times now call for
-async function applyReminders(settings: ReminderSettings, points: DailyDataPoint[]): Promise<void> {
+async function applyReminders(reminders: Reminder[], points: DailyDataPoint[]): Promise<void> {
   const now = new Date();
   const skipToday = (await getMorningHandled()) === localDateKey(now);
-  const plan = planReminders(settings, usualTimes(points), now, skipToday);
+  const plan = planReminders(reminders, usualTimes(points), now, skipToday);
   await Notifications.cancelAllScheduledNotificationsAsync();
   if (plan.daily.length + plan.morning.length === 0) return;
   if (!allowed(await Notifications.getPermissionsAsync())) return;
@@ -54,11 +54,11 @@ async function applyReminders(settings: ReminderSettings, points: DailyDataPoint
 
 // Runs one at a time: two overlapping passes could cancel each other's work
 let queue: Promise<void> = Promise.resolve();
-export function syncReminders(settings: ReminderSettings, points: DailyDataPoint[], seenToday: boolean): Promise<void> {
+export function syncReminders(reminders: Reminder[], points: DailyDataPoint[], seenToday: boolean): Promise<void> {
   queue = queue.then(async () => {
     if (seenToday) await setMorningHandled(localDateKey(new Date()));
-    await SleepObserver?.setEnabled(settings.morningScore);
-    await applyReminders(settings, points);
+    await SleepObserver?.setEnabled(reminders.some(r => r.id === 'morningScore'));
+    await applyReminders(reminders, points);
   }).catch(e => console.warn('[Reminders] sync failed:', e));
   return queue;
 }
@@ -68,7 +68,8 @@ export function syncReminders(settings: ReminderSettings, points: DailyDataPoint
 async function handleSleepUpdate(): Promise<void> {
   if (AppState.currentState === 'active') return;
   const { reminders } = await getSettings();
-  if (!reminders.morningScore || !canReadHealthData()) return;
+  const chosen = reminders.find(r => r.id === 'morningScore');
+  if (!chosen || !canReadHealthData()) return;
   const now = new Date();
   const today = localDateKey(now);
   if ((await getMorningHandled()) === today) return;
@@ -90,7 +91,8 @@ async function handleSleepUpdate(): Promise<void> {
   await Notifications.scheduleNotificationAsync({
     identifier: `${generic.id}-score`,
     content: { title: `Sleep Score ${score}`, body: recovery ? `${recovery.label}. ${recovery.message}` : generic.body },
-    trigger: null,
+    // A time they picked is kept. Otherwise it goes out as soon as the night is in.
+    trigger: chosen.time == null ? null : { type: Trigger.DATE, date: generic.date },
   });
 }
 

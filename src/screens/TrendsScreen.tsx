@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ColourButton } from '../components/ColourButton';
 import { Icon } from '../components/Icon';
 import { RangeControl } from '../components/RangeControl';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -28,7 +29,9 @@ export function TrendsScreen({ onOpenSettings, onOpenWorkouts, onOpenTrend }: Pr
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}
     >
-      <ScreenHeader title="Trends" onOpenSettings={onOpenSettings} />
+      <ScreenHeader title="Trends" onOpenSettings={onOpenSettings}>
+        <ColourButton use="charts" />
+      </ScreenHeader>
       <View style={styles.body}>
         <RangeControl range={range} onChange={setRange} />
         <TouchableOpacity style={styles.workouts} onPress={onOpenWorkouts} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="All workouts">

@@ -15,7 +15,9 @@
         "NSHealthUpdateUsageDescription": "Tempo does not write any data to Apple Health."
       }
     },
-    "plugins": [],
+    "plugins": [
+      "@react-native-community/datetimepicker"
+    ],
     "extra": {
       "eas": {
         "projectId": "fd865f64-1187-4df1-b012-aa6481446fb1"

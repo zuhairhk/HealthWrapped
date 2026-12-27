@@ -5,14 +5,14 @@ import { localDateKey } from '../utils/localDate';
 import { calculatePeriodSummary, filterToRange } from '../utils/periodSummary';
 import { useDailyHistory } from './DailyHistoryProvider';
 
-export function useRecapData(period: RecapPeriod, year: number): PeriodSummary {
+export function useRecapData(period: RecapPeriod, back: number): PeriodSummary {
   const { points, workouts, today, loadBackTo } = useDailyHistory();
 
   const ranges = useMemo(() => {
-    const range = getDateRangeForPeriod(period, year);
+    const range = getDateRangeForPeriod(period, back);
     return { range, prev: getPreviousDateRange(period, range) };
     // `today` moves the week and month ranges on at midnight
-  }, [period, year, today]);
+  }, [period, back, today]);
 
   useEffect(() => {
     loadBackTo(localDateKey(ranges.prev.start));

@@ -4,47 +4,22 @@ export interface DateRange {
   start: Date;
   end: Date;
   label: string;
-  dateRangeLabel: string;
 }
 
-export function getDateRangeForPeriod(period: RecapPeriod, year?: number): DateRange {
+// back: how many periods before the current one
+export function getDateRangeForPeriod(period: RecapPeriod, back = 0): DateRange {
   const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
 
-  if (period === 'week') {
-    const start = new Date(today);
-    start.setDate(today.getDate() - 6);
-    start.setHours(0, 0, 0, 0);
-    return {
-      start,
-      end: today,
-      label: 'Your last 7 days',
-      dateRangeLabel: `${formatShortDate(start)} - ${formatShortDate(today)}`,
-    };
+  if (period === 'year') {
+    const y = now.getFullYear() - back;
+    return { start: new Date(y, 0, 1), end: new Date(y, 11, 31, 23, 59, 59), label: String(y) };
   }
 
-  if (period === 'month') {
-    const start = new Date(today);
-    start.setDate(today.getDate() - 29);
-    start.setHours(0, 0, 0, 0);
-    return {
-      start,
-      end: today,
-      label: 'Your last 30 days',
-      dateRangeLabel: `${formatShortDate(start)} - ${formatShortDate(today)}`,
-    };
-  }
-
-  // year
-  const y = year ?? now.getFullYear();
-  const start = new Date(y, 0, 1);
-  const end = new Date(y, 11, 31, 23, 59, 59);
-  return {
-    start,
-    end,
-    label: `Your ${y} in health`,
-    dateRangeLabel: `Jan 1 - Dec 31, ${y}`,
-  };
+  const days = period === 'week' ? 7 : 30;
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days * back, 23, 59, 59);
+  const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - days + 1);
+  const label = back === 0 ? `Last ${days} days` : `${formatDay(start, now)} \u2013 ${formatDay(end, now)}`;
+  return { start, end, label };
 }
 
 export function getPreviousDateRange(period: RecapPeriod, current: DateRange): DateRange {
@@ -55,7 +30,7 @@ export function getPreviousDateRange(period: RecapPeriod, current: DateRange): D
     const end = current.end > now
       ? new Date(y, now.getMonth(), now.getDate(), 23, 59, 59, 999)
       : new Date(y, 11, 31, 23, 59, 59, 999);
-    return { start: new Date(y, 0, 1), end, label: 'Previous period', dateRangeLabel: '' };
+    return { start: new Date(y, 0, 1), end, label: 'Previous period' };
   }
 
   // current.end is 23:59:59, so this rounds to the exact number of days
@@ -66,7 +41,7 @@ export function getPreviousDateRange(period: RecapPeriod, current: DateRange): D
   start.setDate(end.getDate() - days + 1);
   start.setHours(0, 0, 0, 0);
   end.setHours(23, 59, 59, 999);
-  return { start, end, label: 'Previous period', dateRangeLabel: '' };
+  return { start, end, label: 'Previous period' };
 }
 
 // Wrapped looks back at last year through January, then shows the current year
@@ -74,6 +49,8 @@ export function defaultWrappedYear(now: Date): number {
   return now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
 }
 
-function formatShortDate(d: Date): string {
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+// The year only shows when it isn't this one
+function formatDay(d: Date, now: Date): string {
+  const year = d.getFullYear() === now.getFullYear() ? undefined : 'numeric';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year });
 }

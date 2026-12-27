@@ -25,3 +25,10 @@ export function dayNumber(date: string): number {
   const d = parseLocalDate(date);
   return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
 }
+
+// "Today", "Yesterday" or "Thu, Dec 10"
+export function dayLabel(date: string, today: string): string {
+  if (date === today) return 'Today';
+  if (date === addDays(today, -1)) return 'Yesterday';
+  return parseLocalDate(date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}

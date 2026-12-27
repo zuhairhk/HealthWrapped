@@ -4,6 +4,8 @@ import { LandscapePage } from '../components/LandscapePage';
 import { LineChart } from '../components/LineChart';
 import { RangeControl } from '../components/RangeControl';
 import { useDailyHistory } from '../hooks/DailyHistoryProvider';
+import { useDailyLog } from '../hooks/DailyLogProvider';
+import { colourFor } from '../utils/colours';
 import { parseLocalDate } from '../utils/localDate';
 import { colors } from '../utils/theme';
 import { BucketSize, buildTrend, rangeStart, TrendMetric, TrendRange, trendPointLabel } from '../utils/trends';
@@ -25,6 +27,7 @@ function axisLabel(date: string, bucket: BucketSize, count: number): string {
 
 export function TrendDetailScreen({ metric, initialRange, onClose }: Props) {
   const { points, today, loadBackTo, loadingOlder } = useDailyHistory();
+  const { colours } = useDailyLog();
   const [range, setRange] = useState(initialRange);
   const [selected, setSelected] = useState<number | null>(null);
   const { height } = useWindowDimensions();
@@ -72,6 +75,7 @@ export function TrendDetailScreen({ metric, initialRange, onClose }: Props) {
       </>}
     >
       <LineChart
+        color={colourFor(colours.charts).strong}
         values={values}
         height={Math.max(120, height - 150)}
         average={trend.average}

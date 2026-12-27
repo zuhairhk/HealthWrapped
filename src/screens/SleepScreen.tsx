@@ -1,19 +1,17 @@
 import React from 'react';
-import { ActivityIndicator, Alert, Linking, RefreshControl, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { AdviceCard } from '../components/AdviceCard';
+import { BedtimeHabits } from '../components/BedtimeHabits';
 import { Card } from '../components/Card';
 import { LessonRow } from '../components/LessonRow';
-import { HabitCheckIn } from '../components/HabitCheckIn';
 import { Icon } from '../components/Icon';
+import { Reminders } from '../components/Reminders';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SleepScoreCard } from '../components/SleepScoreCard';
 import { hasStages, StageChart } from '../components/StageChart';
 import { TrendCard } from '../components/TrendCard';
 import { useDailyHistory } from '../hooks/DailyHistoryProvider';
-import { useDailyLog } from '../hooks/DailyLogProvider';
 import { useLastNight } from '../hooks/useLastNight';
-import { requestReminderPermission } from '../services/reminderService';
-import { ReminderSettings } from '../types/health';
 import { describeHabit } from '../utils/habits';
 import { LessonId, lessonOfTheDay } from '../utils/lessons';
 import { dayNumber } from '../utils/localDate';
@@ -28,42 +26,12 @@ interface Props {
   onOpenLesson: (id: LessonId | null) => void; // null opens the full list
 }
 
-const REMINDERS: { key: keyof ReminderSettings; label: string; note: string }[] = [
-  { key: 'morningScore', label: 'Morning Sleep Score', note: 'Shortly after you usually wake up' },
-  { key: 'windDown', label: 'Wind down', note: '45 minutes before your usual bedtime' },
-  { key: 'caffeine', label: 'Last call for caffeine', note: 'Every day at 11:45 AM' },
-];
-
-function ToggleRow({ label, note, value, onChange }: { label: string; note?: string; value: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <View style={styles.toggle}>
-      <View style={styles.toggleText}>
-        <Text style={styles.toggleLabel}>{label}</Text>
-        {note ? <Text style={styles.toggleNote}>{note}</Text> : null}
-      </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.text }} accessibilityLabel={label} />
-    </View>
-  );
-}
-
 export function SleepScreen({ onOpenSettings, onOpenTrend, onOpenStages, onOpenLesson }: Props) {
   const { points, today, loading, refreshing, refresh } = useDailyHistory();
-  const { reminders, setReminder } = useDailyLog();
   const { date, night, stages, parts, recovery, advice, links } = useLastNight();
 
   // The score and advice cards link to these already
   const daily = lessonOfTheDay(dayNumber(date), ['duration', 'regularity', 'interruptions', ...(advice.lesson ? [advice.lesson] : [])]);
-
-  const toggleReminder = async (key: keyof ReminderSettings, on: boolean) => {
-    if (on && !(await requestReminderPermission())) {
-      Alert.alert('Notifications are off', 'Turn them on for Tempo in Settings to get reminders.', [
-        { text: 'Not now', style: 'cancel' },
-        { text: 'Open Settings', onPress: () => Linking.openSettings() },
-      ]);
-      return;
-    }
-    setReminder(key, on);
-  };
 
   return (
     <ScrollView
@@ -78,7 +46,7 @@ export function SleepScreen({ onOpenSettings, onOpenTrend, onOpenStages, onOpenL
         <>
           <SleepScoreCard night={night} recovery={recovery} parts={parts} onOpenLesson={onOpenLesson} />
           <AdviceCard advice={advice} onOpenLesson={onOpenLesson} />
-          <HabitCheckIn kind="night" date={date} />
+          <BedtimeHabits date={date} />
           {links.length > 0 && (
             <Card title="What goes with your best nights">
               {links.map(l => (
@@ -120,11 +88,7 @@ export function SleepScreen({ onOpenSettings, onOpenTrend, onOpenStages, onOpenL
             </TouchableOpacity>
           )}
 
-          <Card title="Reminders">
-            {REMINDERS.map(r => (
-              <ToggleRow key={r.key} label={r.label} note={r.note} value={reminders[r.key]} onChange={on => toggleReminder(r.key, on)} />
-            ))}
-          </Card>
+          <Reminders />
 
           <View style={{ height: s.xl }} />
         </>
@@ -140,10 +104,6 @@ const styles = StyleSheet.create({
   stages: { backgroundColor: colors.card, borderRadius: radii.lg, padding: s.md, marginHorizontal: s.md, marginBottom: 12 },
   stagesHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stagesTitle: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '800' },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: s.md, marginTop: 14 },
-  toggleText: { flex: 1 },
-  toggleLabel: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  toggleNote: { color: colors.muted, fontSize: 13, marginTop: 1 },
   all: { alignSelf: 'flex-start', marginTop: 12 },
   allText: { color: colors.text, fontSize: 14, fontWeight: '700', textDecorationLine: 'underline' },
   link: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },

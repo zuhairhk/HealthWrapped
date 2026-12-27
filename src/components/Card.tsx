@@ -5,15 +5,17 @@ import { colors, radii, s } from '../utils/theme';
 interface Props {
   title?: string;
   action?: { label: string; onPress: () => void };
+  controls?: React.ReactNode; // beside the title
   children: React.ReactNode;
 }
 
-export function Card({ title, action, children }: Props) {
+export function Card({ title, action, controls, children }: Props) {
   return (
     <View style={styles.card}>
       {title ? (
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header">{title}</Text>
+          {controls}
           {action && (
             <TouchableOpacity onPress={action.onPress} hitSlop={12} accessibilityRole="button" accessibilityLabel={`${action.label} ${title}`}>
               <Text style={styles.action}>{action.label}</Text>

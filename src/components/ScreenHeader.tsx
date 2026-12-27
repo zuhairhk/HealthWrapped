@@ -3,20 +3,17 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { colors, s } from '../utils/theme';
 import { Icon } from './Icon';
 
+// Every tab starts with this, so the titles always match
 interface Props {
   title: string;
-  subtitle?: string;
   onOpenSettings: () => void;
   children?: React.ReactNode; // controls beside the settings button
 }
 
-export function ScreenHeader({ title, subtitle, onOpenSettings, children }: Props) {
+export function ScreenHeader({ title, onOpenSettings, children }: Props) {
   return (
     <View style={styles.row}>
-      <View style={styles.textBlock}>
-        <Text style={styles.title} accessibilityRole="header">{title}</Text>
-        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-      </View>
+      <Text style={styles.title} accessibilityRole="header">{title}</Text>
       {children}
       <TouchableOpacity
         onPress={onOpenSettings}
@@ -34,8 +31,6 @@ export function ScreenHeader({ title, subtitle, onOpenSettings, children }: Prop
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: s.md, paddingTop: s.sm, paddingBottom: s.md },
-  textBlock: { flex: 1 },
-  title: { color: colors.text, fontSize: 26, fontWeight: '900', letterSpacing: -0.5 },
-  subtitle: { color: colors.muted, fontSize: 13, marginTop: 1 },
+  title: { flex: 1, color: colors.text, fontSize: 26, fontWeight: '900', letterSpacing: -0.5 },
   settings: { padding: 4 },
 });

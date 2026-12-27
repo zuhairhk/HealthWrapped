@@ -106,7 +106,7 @@ export function SettingsScreen({ onResetOnboarding }: Props) {
   };
 
   const handleDeleteHabits = () => {
-    Alert.alert('Delete habit history?', 'This removes every check-in and clears your heat map. Your habits stay. It can\'t be undone.', [
+    Alert.alert('Delete habit history?', 'This removes every check-in and clears your habit squares and streaks. Your habits stay. It can\'t be undone.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: deleteHistory },
     ]);

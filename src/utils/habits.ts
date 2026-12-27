@@ -1,6 +1,6 @@
 import { DailyDataPoint } from '../types/health';
 import { LessonId } from './lessons';
-import { addDays, parseLocalDate } from './localDate';
+import { addDays } from './localDate';
 
 export type HabitKind = 'day' | 'night';
 
@@ -12,9 +12,13 @@ export interface Habit {
   removed?: string; // first day it no longer counts. Kept so past days still add up.
 }
 
-// Day habits are keyed by the day itself, night habits by the morning you woke up.
-// Only what was done is ticked, so a day can be blank.
+// Bedtime habits, keyed by the morning you woke up. Only what was done is ticked.
 export type HabitLog = Record<string, string[]>;
+
+// Daily habits, keyed by day and then habit. No entry means not answered.
+export const STATUSES = ['done', 'partial', 'missed'] as const;
+export type HabitStatus = typeof STATUSES[number];
+export type StatusLog = Record<string, Record<string, HabitStatus>>;
 
 export const MAX_HABITS = 4;
 export const MAX_HABIT_LENGTH = 40;
@@ -75,8 +79,11 @@ export function addHabit(habits: Habit[], kind: HabitKind, label: string, date: 
   return [...habits, { id, kind, label: label.trim().slice(0, MAX_HABIT_LENGTH), added: date }];
 }
 
+// Bedtime habits stay in the list, marked as removed, because past nights still need them
 export function removeHabit(habits: Habit[], id: string, date: string): Habit[] {
-  return habits.map(h => (h.id === id ? { ...h, removed: date } : h));
+  return habits
+    .filter(h => h.id !== id || h.kind === 'night')
+    .map(h => (h.id === id ? { ...h, removed: date } : h));
 }
 
 // After the check-ins are deleted, today is day one again
@@ -84,29 +91,42 @@ export function restartHabits(habits: Habit[], today: string): Habit[] {
   return habits.filter(h => h.removed == null).map(h => ({ ...h, added: h.kind === 'day' ? today : '' }));
 }
 
-// ─── Heat map ────────────────────────────────────────────────────────────────
+// ─── Daily habits ────────────────────────────────────────────────────────────
 
-export interface HeatDay {
-  date: string;
-  done: number;
-  total: number; // habits being tracked that day; 0 means nothing to measure
-  level: 0 | 1 | 2 | 3 | 4;
+export function setStatus(log: StatusLog, id: string, date: string, status: HabitStatus | null): StatusLog {
+  const { [id]: _, ...rest } = log[date] ?? {};
+  return { ...log, [date]: status ? { ...rest, [id]: status } : rest };
 }
 
-// Columns are weeks starting Sunday, ending with the current one. Days after today are null.
-// Shade is the share of that day's habits done, so adding a habit never fades past days.
-export function buildHeatmap(habits: Habit[], log: HabitLog, today: string, weeks: number): (HeatDay | null)[][] {
-  const firstDay = addDays(today, -parseLocalDate(today).getDay() - (weeks - 1) * 7);
-  return Array.from({ length: weeks }, (_, w) =>
-    Array.from({ length: 7 }, (_, d) => {
-      const date = addDays(firstDay, w * 7 + d);
-      if (date > today) return null;
-      const tracked = activeHabits(habits, 'day', date);
-      const done = tracked.filter(h => (log[date] ?? []).includes(h.id)).length;
-      const level = done === 0 ? 0 : Math.ceil((done / tracked.length) * 4);
-      return { date, done, total: tracked.length, level: level as HeatDay['level'] };
-    })
-  );
+export function forgetHabit(log: StatusLog, id: string): StatusLog {
+  return Object.keys(log).reduce((next, date) => setStatus(next, id, date, null), log);
+}
+
+// Before Done, Partial and Missed, a daily habit was only ever ticked
+export const statusesFromTicks = (log: HabitLog): StatusLog =>
+  Object.fromEntries(Object.entries(log).map(([date, ids]) => [date, Object.fromEntries(ids.map(id => [id, 'done' as const]))]));
+
+export const GRID_DAYS = 40;
+
+// The 40 days ending today, or an earlier 40 when `date` is further back
+export function gridDates(date: string, today: string): string[] {
+  let end = today;
+  while (date <= addDays(end, -GRID_DAYS)) end = addDays(end, -GRID_DAYS);
+  return Array.from({ length: GRID_DAYS }, (_, i) => addDays(end, i - GRID_DAYS + 1));
+}
+
+// Partial days keep a streak going. Today only ends one if it is marked as missed.
+export function habitStreaks(log: StatusLog, id: string, today: string): { current: number; best: number } {
+  const kept = (date: string) => log[date]?.[id] === 'done' || log[date]?.[id] === 'partial';
+  const days = Object.keys(log).filter(d => d <= today && kept(d)).sort();
+  let best = 0, run = 0;
+  days.forEach((d, i) => {
+    run = i > 0 && addDays(days[i - 1], 1) === d ? run + 1 : 1;
+    best = Math.max(best, run);
+  });
+  const last = days[days.length - 1];
+  const alive = last === today || (last === addDays(today, -1) && log[today]?.[id] !== 'missed');
+  return { current: alive ? run : 0, best };
 }
 
 // ─── Links with sleep ────────────────────────────────────────────────────────
